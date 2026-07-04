@@ -5,12 +5,32 @@ import com.kelotra.app.domain.model.Asset
 import com.kelotra.app.domain.model.AssetCategory
 import com.kelotra.app.domain.model.AssetCondition
 import com.kelotra.app.domain.model.AssetStatus
+import com.kelotra.app.domain.model.CurrentUser
 import com.kelotra.app.domain.model.InventoryActivity
 import com.kelotra.app.domain.model.LoanRecord
 import com.kelotra.app.domain.model.LoanStatus
 import com.kelotra.app.domain.model.ReturnRecord
+import com.kelotra.app.domain.model.UserRole
 
 object DummyKelotraData {
+    val adminUser = CurrentUser(
+        id = "user-admin",
+        name = "Dimas Arya",
+        email = "logistik@kelotra.demo",
+        unit = "Divisi Logistik",
+        role = UserRole.ADMIN,
+    )
+
+    val memberUser = CurrentUser(
+        id = "user-member",
+        name = "Nadia Putri",
+        email = "nadia@kelotra.demo",
+        unit = "BEM Fakultas",
+        role = UserRole.MEMBER,
+    )
+
+    val demoUsers = listOf(adminUser, memberUser)
+
     val categories = listOf(
         AssetCategory(
             id = "cat-electronics",

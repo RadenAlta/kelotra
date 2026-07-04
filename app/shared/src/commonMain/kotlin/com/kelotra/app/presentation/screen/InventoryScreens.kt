@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kelotra.app.data.DummyKelotraData
 import com.kelotra.app.domain.model.AssetStatus
+import com.kelotra.app.domain.model.CurrentUser
 import com.kelotra.app.presentation.component.ActivityRow
 import com.kelotra.app.presentation.component.AssetCard
 import com.kelotra.app.presentation.component.CategorySummaryRow
@@ -169,6 +170,8 @@ fun HistoryScreen(
 
 @Composable
 fun SettingsScreen(
+    currentUser: CurrentUser,
+    onSwitchAccount: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(20.dp),
 ) {
@@ -189,8 +192,8 @@ fun SettingsScreen(
                     items = listOf(
                         "Nama" to "Kelotra Demo Workspace",
                         "Jenis" to "Organisasi kampus",
+                        "Admin aktif" to currentUser.name,
                         "Mode data" to "Dummy lokal",
-                        "Backend" to "Belum aktif",
                     ),
                 )
             }
@@ -206,6 +209,9 @@ fun SettingsScreen(
                     ),
                 )
             }
+        }
+        item {
+            SwitchAccountCard(onSwitchAccount = onSwitchAccount)
         }
     }
 }

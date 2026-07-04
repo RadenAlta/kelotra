@@ -3,20 +3,21 @@ package com.kelotra.app.presentation.component
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kelotra.app.domain.model.CurrentUser
 import com.kelotra.app.navigation.KelotraDestination
 import com.kelotra.app.presentation.theme.KelotraBorder
 import com.kelotra.app.presentation.theme.KelotraCard
@@ -38,7 +40,10 @@ import com.kelotra.app.presentation.theme.KelotraText
 @Composable
 fun KelotraSidebar(
     selectedDestination: KelotraDestination,
+    destinations: List<KelotraDestination>,
+    currentUser: CurrentUser,
     onDestinationSelected: (KelotraDestination) -> Unit,
+    onSwitchAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -89,7 +94,7 @@ fun KelotraSidebar(
                 }
             }
 
-            KelotraDestination.entries.forEach { destination ->
+            destinations.forEach { destination ->
                 SidebarItem(
                     destination = destination,
                     selected = destination == selectedDestination,
@@ -109,14 +114,25 @@ fun KelotraSidebar(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "Mode demo lokal",
+                        text = currentUser.name,
                         style = MaterialTheme.typography.labelLarge,
                         color = KelotraGreen,
                     )
                     Text(
-                        text = "Data belum tersambung ke server.",
+                        text = currentUser.role.label,
                         style = MaterialTheme.typography.bodySmall,
                         color = KelotraMuted,
+                    )
+                    Text(
+                        text = "Ganti akun demo",
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onSwitchAccount)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = KelotraGreen,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -127,35 +143,66 @@ fun KelotraSidebar(
 @Composable
 fun KelotraBottomNavigation(
     selectedDestination: KelotraDestination,
+    destinations: List<KelotraDestination>,
     onDestinationSelected: (KelotraDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NavigationBar(
+    Surface(
         modifier = modifier,
-        containerColor = KelotraCard,
-        tonalElevation = 0.dp,
+        color = KelotraCard,
+        border = BorderStroke(1.dp, KelotraBorder),
     ) {
-        KelotraDestination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = destination == selectedDestination,
-                onClick = { onDestinationSelected(destination) },
-                icon = {
-                    DestinationMarker(
-                        destination = destination,
-                        selected = destination == selectedDestination,
-                    )
-                },
-                label = {
-                    Text(
-                        text = destination.mobileLabel,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                alwaysShowLabel = true,
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            destinations.forEach { destination ->
+                BottomNavigationItem(
+                    destination = destination,
+                    selected = destination == selectedDestination,
+                    onClick = { onDestinationSelected(destination) },
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun BottomNavigationItem(
+    destination: KelotraDestination,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val backgroundColor = if (selected) KelotraMint else KelotraCard
+    val contentColor = if (selected) KelotraGreen else KelotraMuted
+
+    Column(
+        modifier = Modifier
+            .width(82.dp)
+            .height(60.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(backgroundColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        DestinationMarker(
+            destination = destination,
+            selected = selected,
+            modifier = Modifier.size(26.dp),
+        )
+        Text(
+            text = destination.mobileLabel,
+            color = contentColor,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

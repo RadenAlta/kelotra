@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.kelotra.app.core.KelotraLayoutMode
 import com.kelotra.app.core.kelotraLayoutMode
+import com.kelotra.app.domain.model.CurrentUser
 import com.kelotra.app.navigation.KelotraDestination
 import com.kelotra.app.presentation.component.KelotraBottomNavigation
 import com.kelotra.app.presentation.component.KelotraSidebar
@@ -26,7 +27,14 @@ import com.kelotra.app.presentation.screen.CategoriesScreen
 import com.kelotra.app.presentation.screen.DashboardScreen
 import com.kelotra.app.presentation.screen.HistoryScreen
 import com.kelotra.app.presentation.screen.LoansScreen
+import com.kelotra.app.presentation.screen.MemberAssetBrowserScreen
+import com.kelotra.app.presentation.screen.MemberHomeScreen
+import com.kelotra.app.presentation.screen.MemberLoansScreen
+import com.kelotra.app.presentation.screen.MemberNotificationsScreen
+import com.kelotra.app.presentation.screen.MemberProfileScreen
+import com.kelotra.app.presentation.screen.PlaceholderScreen
 import com.kelotra.app.presentation.screen.ReturnsScreen
+import com.kelotra.app.presentation.screen.RoleSelectorScreen
 import com.kelotra.app.presentation.screen.SettingsScreen
 import com.kelotra.app.presentation.theme.KelotraSurface
 import com.kelotra.app.presentation.theme.KelotraTheme
@@ -34,7 +42,28 @@ import com.kelotra.app.presentation.theme.KelotraTheme
 @Composable
 fun KelotraApp() {
     KelotraTheme {
-        var selectedDestination by remember { mutableStateOf(KelotraDestination.DASHBOARD) }
+        var currentUser by remember { mutableStateOf<CurrentUser?>(null) }
+        var selectedDestination by remember { mutableStateOf<KelotraDestination?>(null) }
+
+        val user = currentUser
+        if (user == null) {
+            RoleSelectorScreen(
+                onUserSelected = { selectedUser ->
+                    currentUser = selectedUser
+                    selectedDestination = KelotraDestination.startDestination(selectedUser.role)
+                },
+            )
+            return@KelotraTheme
+        }
+
+        val destinations = KelotraDestination.entriesFor(user.role)
+        val activeDestination = selectedDestination
+            ?.takeIf { it.role == user.role }
+            ?: KelotraDestination.startDestination(user.role)
+        val switchAccount = {
+            currentUser = null
+            selectedDestination = null
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -43,13 +72,19 @@ fun KelotraApp() {
         ) {
             when (kelotraLayoutMode(maxWidth)) {
                 KelotraLayoutMode.MOBILE -> MobileShell(
-                    selectedDestination = selectedDestination,
+                    selectedDestination = activeDestination,
+                    destinations = destinations,
+                    currentUser = user,
                     onDestinationSelected = { selectedDestination = it },
+                    onSwitchAccount = switchAccount,
                 )
 
                 KelotraLayoutMode.EXPANDED -> ExpandedShell(
-                    selectedDestination = selectedDestination,
+                    selectedDestination = activeDestination,
+                    destinations = destinations,
+                    currentUser = user,
                     onDestinationSelected = { selectedDestination = it },
+                    onSwitchAccount = switchAccount,
                 )
             }
         }
@@ -59,13 +94,17 @@ fun KelotraApp() {
 @Composable
 private fun MobileShell(
     selectedDestination: KelotraDestination,
+    destinations: List<KelotraDestination>,
+    currentUser: CurrentUser,
     onDestinationSelected: (KelotraDestination) -> Unit,
+    onSwitchAccount: () -> Unit,
 ) {
     Scaffold(
         containerColor = KelotraSurface,
         bottomBar = {
             KelotraBottomNavigation(
                 selectedDestination = selectedDestination,
+                destinations = destinations,
                 onDestinationSelected = onDestinationSelected,
             )
         },
@@ -77,6 +116,8 @@ private fun MobileShell(
         ) {
             DestinationContent(
                 destination = selectedDestination,
+                currentUser = currentUser,
+                onSwitchAccount = onSwitchAccount,
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = 18.dp,
@@ -91,12 +132,18 @@ private fun MobileShell(
 @Composable
 private fun ExpandedShell(
     selectedDestination: KelotraDestination,
+    destinations: List<KelotraDestination>,
+    currentUser: CurrentUser,
     onDestinationSelected: (KelotraDestination) -> Unit,
+    onSwitchAccount: () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         KelotraSidebar(
             selectedDestination = selectedDestination,
+            destinations = destinations,
+            currentUser = currentUser,
             onDestinationSelected = onDestinationSelected,
+            onSwitchAccount = onSwitchAccount,
         )
         Box(
             modifier = Modifier
@@ -105,6 +152,8 @@ private fun ExpandedShell(
         ) {
             DestinationContent(
                 destination = selectedDestination,
+                currentUser = currentUser,
+                onSwitchAccount = onSwitchAccount,
                 contentPadding = PaddingValues(
                     start = 28.dp,
                     top = 28.dp,
@@ -119,15 +168,58 @@ private fun ExpandedShell(
 @Composable
 private fun DestinationContent(
     destination: KelotraDestination,
+    currentUser: CurrentUser,
+    onSwitchAccount: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     when (destination) {
-        KelotraDestination.DASHBOARD -> DashboardScreen(contentPadding = contentPadding)
-        KelotraDestination.ASSETS -> AssetsScreen(contentPadding = contentPadding)
-        KelotraDestination.CATEGORIES -> CategoriesScreen(contentPadding = contentPadding)
-        KelotraDestination.LOANS -> LoansScreen(contentPadding = contentPadding)
-        KelotraDestination.RETURNS -> ReturnsScreen(contentPadding = contentPadding)
-        KelotraDestination.HISTORY -> HistoryScreen(contentPadding = contentPadding)
-        KelotraDestination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_DASHBOARD -> DashboardScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_ASSETS -> AssetsScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_CATEGORIES -> CategoriesScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_LOANS -> LoansScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_RETURNS -> ReturnsScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_HISTORY -> HistoryScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_REPORTS -> PlaceholderScreen(
+            title = "Laporan",
+            subtitle = "Ringkasan laporan aset dan aktivitas untuk kebutuhan audit.",
+            items = listOf(
+                "Status" to "Placeholder milestone UI",
+                "Cakupan" to "Aset, peminjaman, pengembalian",
+                "Export" to "Belum aktif",
+                "Backend" to "Belum tersambung",
+            ),
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.ADMIN_USERS -> PlaceholderScreen(
+            title = "Pengguna",
+            subtitle = "Kelola akun dan role pengguna organisasi.",
+            items = listOf(
+                "Admin demo" to "Divisi Logistik",
+                "Anggota demo" to "Peminjam aset",
+                "Manajemen role" to "Placeholder",
+                "Penyimpanan" to "Dummy lokal",
+            ),
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.ADMIN_SETTINGS -> SettingsScreen(
+            currentUser = currentUser,
+            onSwitchAccount = onSwitchAccount,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.MEMBER_HOME -> MemberHomeScreen(
+            currentUser = currentUser,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.MEMBER_ASSETS -> MemberAssetBrowserScreen(contentPadding = contentPadding)
+        KelotraDestination.MEMBER_LOANS -> MemberLoansScreen(
+            currentUser = currentUser,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.MEMBER_NOTIFICATIONS -> MemberNotificationsScreen(contentPadding = contentPadding)
+        KelotraDestination.MEMBER_PROFILE -> MemberProfileScreen(
+            currentUser = currentUser,
+            onSwitchAccount = onSwitchAccount,
+            contentPadding = contentPadding,
+        )
     }
 }
