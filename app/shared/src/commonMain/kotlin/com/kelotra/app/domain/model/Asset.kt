@@ -2,30 +2,31 @@ package com.kelotra.app.domain.model
 
 data class Asset(
     val id: String,
-    val code: String,
     val name: String,
-    val category: AssetCategory,
-    val location: String,
-    val custodian: String,
-    val status: AssetStatus,
+    val assetCode: String,
+    val categoryId: String,
+    val categoryName: String,
+    val quantity: Int,
+    val availableQuantity: Int,
     val condition: AssetCondition,
+    val location: String,
+    val description: String,
+    val createdAt: String,
+    val updatedAt: String,
 )
 
-data class AssetCategory(
+data class Category(
     val id: String,
     val name: String,
     val description: String,
+    val iconName: String,
+    val createdAt: String,
 )
 
-enum class AssetStatus(val label: String) {
-    AVAILABLE("Tersedia"),
-    BORROWED("Dipinjam"),
-    MAINTENANCE("Perawatan"),
-    DAMAGED("Rusak"),
-}
+typealias AssetCategory = Category
 
 enum class AssetCondition(val label: String) {
     GOOD("Baik"),
-    MINOR_DAMAGE("Kerusakan ringan"),
     DAMAGED("Rusak"),
+    LOST("Hilang"),
 }

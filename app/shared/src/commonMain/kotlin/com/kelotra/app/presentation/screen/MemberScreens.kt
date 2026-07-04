@@ -23,7 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kelotra.app.data.DashboardMetric
 import com.kelotra.app.data.DummyKelotraData
-import com.kelotra.app.domain.model.AssetStatus
+import com.kelotra.app.domain.model.Asset
+import com.kelotra.app.domain.model.AssetCondition
 import com.kelotra.app.domain.model.CurrentUser
 import com.kelotra.app.presentation.component.ActivityRow
 import com.kelotra.app.presentation.component.AssetCard
@@ -41,6 +42,7 @@ import com.kelotra.app.presentation.theme.KelotraText
 @Composable
 fun MemberHomeScreen(
     currentUser: CurrentUser,
+    assets: List<Asset> = DummyKelotraData.assets,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(20.dp),
 ) {
@@ -60,7 +62,7 @@ fun MemberHomeScreen(
                 metrics = listOf(
                     DashboardMetric(
                         label = "Aset tersedia",
-                        value = DummyKelotraData.assets.count { it.status == AssetStatus.AVAILABLE },
+                        value = assets.sumOf { it.availableQuantity },
                         helper = "Bisa diajukan",
                     ),
                     DashboardMetric(
@@ -99,10 +101,13 @@ fun MemberHomeScreen(
 
 @Composable
 fun MemberAssetBrowserScreen(
+    assets: List<Asset> = DummyKelotraData.assets,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(20.dp),
 ) {
-    val availableAssets = DummyKelotraData.assets.filter { it.status == AssetStatus.AVAILABLE }
+    val availableAssets = assets.filter {
+        it.availableQuantity > 0 && it.condition == AssetCondition.GOOD
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -122,7 +127,7 @@ fun MemberAssetBrowserScreen(
             ) {
                 InfoGrid(
                     items = listOf(
-                        "Aset aktif" to DummyKelotraData.assets.size.toString(),
+                        "Aset aktif" to assets.size.toString(),
                         "Kategori" to DummyKelotraData.categories.size.toString(),
                         "Lokasi utama" to "Gudang Fakultas",
                         "Mode pengajuan" to "Demo lokal",

@@ -18,7 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.kelotra.app.core.KelotraLayoutMode
 import com.kelotra.app.core.kelotraLayoutMode
+import com.kelotra.app.data.InMemoryInventoryRepository
 import com.kelotra.app.domain.model.CurrentUser
+import com.kelotra.app.domain.model.Asset
+import com.kelotra.app.domain.model.Category
 import com.kelotra.app.navigation.KelotraDestination
 import com.kelotra.app.presentation.component.KelotraBottomNavigation
 import com.kelotra.app.presentation.component.KelotraSidebar
@@ -42,6 +45,8 @@ import com.kelotra.app.presentation.theme.KelotraTheme
 @Composable
 fun KelotraApp() {
     KelotraTheme {
+        val repository = remember { InMemoryInventoryRepository() }
+        var dataVersion by remember { mutableStateOf(0) }
         var currentUser by remember { mutableStateOf<CurrentUser?>(null) }
         var selectedDestination by remember { mutableStateOf<KelotraDestination?>(null) }
 
@@ -60,6 +65,9 @@ fun KelotraApp() {
         val activeDestination = selectedDestination
             ?.takeIf { it.role == user.role }
             ?: KelotraDestination.startDestination(user.role)
+        val assets = remember(dataVersion) { repository.getAssets() }
+        val categories = remember(dataVersion) { repository.getCategories() }
+        val onRepositoryChanged = { dataVersion += 1 }
         val switchAccount = {
             currentUser = null
             selectedDestination = null
@@ -75,7 +83,12 @@ fun KelotraApp() {
                     selectedDestination = activeDestination,
                     destinations = destinations,
                     currentUser = user,
+                    repository = repository,
+                    dataVersion = dataVersion,
+                    assets = assets,
+                    categories = categories,
                     onDestinationSelected = { selectedDestination = it },
+                    onRepositoryChanged = onRepositoryChanged,
                     onSwitchAccount = switchAccount,
                 )
 
@@ -83,7 +96,12 @@ fun KelotraApp() {
                     selectedDestination = activeDestination,
                     destinations = destinations,
                     currentUser = user,
+                    repository = repository,
+                    dataVersion = dataVersion,
+                    assets = assets,
+                    categories = categories,
                     onDestinationSelected = { selectedDestination = it },
+                    onRepositoryChanged = onRepositoryChanged,
                     onSwitchAccount = switchAccount,
                 )
             }
@@ -96,7 +114,12 @@ private fun MobileShell(
     selectedDestination: KelotraDestination,
     destinations: List<KelotraDestination>,
     currentUser: CurrentUser,
+    repository: InMemoryInventoryRepository,
+    dataVersion: Int,
+    assets: List<Asset>,
+    categories: List<Category>,
     onDestinationSelected: (KelotraDestination) -> Unit,
+    onRepositoryChanged: () -> Unit,
     onSwitchAccount: () -> Unit,
 ) {
     Scaffold(
@@ -117,6 +140,11 @@ private fun MobileShell(
             DestinationContent(
                 destination = selectedDestination,
                 currentUser = currentUser,
+                repository = repository,
+                dataVersion = dataVersion,
+                assets = assets,
+                categories = categories,
+                onRepositoryChanged = onRepositoryChanged,
                 onSwitchAccount = onSwitchAccount,
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -134,7 +162,12 @@ private fun ExpandedShell(
     selectedDestination: KelotraDestination,
     destinations: List<KelotraDestination>,
     currentUser: CurrentUser,
+    repository: InMemoryInventoryRepository,
+    dataVersion: Int,
+    assets: List<Asset>,
+    categories: List<Category>,
     onDestinationSelected: (KelotraDestination) -> Unit,
+    onRepositoryChanged: () -> Unit,
     onSwitchAccount: () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -153,6 +186,11 @@ private fun ExpandedShell(
             DestinationContent(
                 destination = selectedDestination,
                 currentUser = currentUser,
+                repository = repository,
+                dataVersion = dataVersion,
+                assets = assets,
+                categories = categories,
+                onRepositoryChanged = onRepositoryChanged,
                 onSwitchAccount = onSwitchAccount,
                 contentPadding = PaddingValues(
                     start = 28.dp,
@@ -169,13 +207,32 @@ private fun ExpandedShell(
 private fun DestinationContent(
     destination: KelotraDestination,
     currentUser: CurrentUser,
+    repository: InMemoryInventoryRepository,
+    dataVersion: Int,
+    assets: List<Asset>,
+    categories: List<Category>,
+    onRepositoryChanged: () -> Unit,
     onSwitchAccount: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     when (destination) {
-        KelotraDestination.ADMIN_DASHBOARD -> DashboardScreen(contentPadding = contentPadding)
-        KelotraDestination.ADMIN_ASSETS -> AssetsScreen(contentPadding = contentPadding)
-        KelotraDestination.ADMIN_CATEGORIES -> CategoriesScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_DASHBOARD -> DashboardScreen(
+            assets = assets,
+            categories = categories,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.ADMIN_ASSETS -> AssetsScreen(
+            repository = repository,
+            dataVersion = dataVersion,
+            onDataChanged = onRepositoryChanged,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.ADMIN_CATEGORIES -> CategoriesScreen(
+            repository = repository,
+            dataVersion = dataVersion,
+            onDataChanged = onRepositoryChanged,
+            contentPadding = contentPadding,
+        )
         KelotraDestination.ADMIN_LOANS -> LoansScreen(contentPadding = contentPadding)
         KelotraDestination.ADMIN_RETURNS -> ReturnsScreen(contentPadding = contentPadding)
         KelotraDestination.ADMIN_HISTORY -> HistoryScreen(contentPadding = contentPadding)
@@ -208,9 +265,13 @@ private fun DestinationContent(
         )
         KelotraDestination.MEMBER_HOME -> MemberHomeScreen(
             currentUser = currentUser,
+            assets = assets,
             contentPadding = contentPadding,
         )
-        KelotraDestination.MEMBER_ASSETS -> MemberAssetBrowserScreen(contentPadding = contentPadding)
+        KelotraDestination.MEMBER_ASSETS -> MemberAssetBrowserScreen(
+            assets = assets,
+            contentPadding = contentPadding,
+        )
         KelotraDestination.MEMBER_LOANS -> MemberLoansScreen(
             currentUser = currentUser,
             contentPadding = contentPadding,

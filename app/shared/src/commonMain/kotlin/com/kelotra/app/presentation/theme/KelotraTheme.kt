@@ -5,7 +5,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.kelotra.app.domain.model.AssetCondition
-import com.kelotra.app.domain.model.AssetStatus
 import com.kelotra.app.domain.model.LoanStatus
 
 val KelotraGreen = Color(0xFF0F3D35)
@@ -46,22 +45,6 @@ fun KelotraTheme(content: @Composable () -> Unit) {
     )
 }
 
-fun statusContainerColor(status: AssetStatus): Color =
-    when (status) {
-        AssetStatus.AVAILABLE -> Color(0xFFE5F6ED)
-        AssetStatus.BORROWED -> Color(0xFFE7F0FF)
-        AssetStatus.MAINTENANCE -> Color(0xFFFFF5D6)
-        AssetStatus.DAMAGED -> Color(0xFFFFE7E3)
-    }
-
-fun statusContentColor(status: AssetStatus): Color =
-    when (status) {
-        AssetStatus.AVAILABLE -> KelotraSuccess
-        AssetStatus.BORROWED -> KelotraInfo
-        AssetStatus.MAINTENANCE -> KelotraWarning
-        AssetStatus.DAMAGED -> KelotraDanger
-    }
-
 fun loanStatusContainerColor(status: LoanStatus): Color =
     when (status) {
         LoanStatus.ACTIVE -> Color(0xFFE7F0FF)
@@ -81,6 +64,13 @@ fun loanStatusContentColor(status: LoanStatus): Color =
 fun conditionContentColor(condition: AssetCondition): Color =
     when (condition) {
         AssetCondition.GOOD -> KelotraSuccess
-        AssetCondition.MINOR_DAMAGE -> KelotraWarning
         AssetCondition.DAMAGED -> KelotraDanger
+        AssetCondition.LOST -> KelotraWarning
+    }
+
+fun conditionContainerColor(condition: AssetCondition): Color =
+    when (condition) {
+        AssetCondition.GOOD -> Color(0xFFE5F6ED)
+        AssetCondition.DAMAGED -> Color(0xFFFFE7E3)
+        AssetCondition.LOST -> Color(0xFFFFF5D6)
     }

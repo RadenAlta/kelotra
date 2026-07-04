@@ -34,7 +34,6 @@ import com.kelotra.app.data.DashboardMetric
 import com.kelotra.app.domain.model.ActivityType
 import com.kelotra.app.domain.model.Asset
 import com.kelotra.app.domain.model.AssetCondition
-import com.kelotra.app.domain.model.AssetStatus
 import com.kelotra.app.domain.model.InventoryActivity
 import com.kelotra.app.domain.model.LoanRecord
 import com.kelotra.app.domain.model.LoanStatus
@@ -49,11 +48,10 @@ import com.kelotra.app.presentation.theme.KelotraMuted
 import com.kelotra.app.presentation.theme.KelotraSuccess
 import com.kelotra.app.presentation.theme.KelotraText
 import com.kelotra.app.presentation.theme.KelotraWarning
+import com.kelotra.app.presentation.theme.conditionContainerColor
 import com.kelotra.app.presentation.theme.conditionContentColor
 import com.kelotra.app.presentation.theme.loanStatusContainerColor
 import com.kelotra.app.presentation.theme.loanStatusContentColor
-import com.kelotra.app.presentation.theme.statusContainerColor
-import com.kelotra.app.presentation.theme.statusContentColor
 
 @Composable
 fun PageHeader(
@@ -277,7 +275,7 @@ fun AssetCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = asset.code,
+                        text = asset.assetCode,
                         style = MaterialTheme.typography.labelMedium,
                         color = KelotraGreen,
                     )
@@ -288,14 +286,14 @@ fun AssetCard(
                         color = KelotraText,
                     )
                 }
-                AssetStatusChip(status = asset.status)
+                AssetConditionChip(condition = asset.condition)
             }
             InfoGrid(
                 items = listOf(
-                    "Kategori" to asset.category.name,
+                    "Kategori" to asset.categoryName,
+                    "Tersedia" to "${asset.availableQuantity} dari ${asset.quantity}",
                     "Lokasi" to asset.location,
-                    "Penanggung jawab" to asset.custodian,
-                    "Kondisi" to asset.condition.label,
+                    "Deskripsi" to asset.description.ifBlank { "-" },
                 ),
             )
         }
@@ -445,11 +443,11 @@ fun ActivityRow(
 }
 
 @Composable
-fun AssetStatusChip(status: AssetStatus) {
+fun AssetConditionChip(condition: AssetCondition) {
     LabelChip(
-        text = status.label,
-        containerColor = statusContainerColor(status),
-        contentColor = statusContentColor(status),
+        text = condition.label,
+        containerColor = conditionContainerColor(condition),
+        contentColor = conditionContentColor(condition),
     )
 }
 

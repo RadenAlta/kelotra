@@ -14,7 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kelotra.app.data.CategorySummary
+import com.kelotra.app.data.DashboardMetric
 import com.kelotra.app.data.DummyKelotraData
+import com.kelotra.app.domain.model.Asset
+import com.kelotra.app.domain.model.AssetCondition
+import com.kelotra.app.domain.model.Category
 import com.kelotra.app.presentation.component.ActivityRow
 import com.kelotra.app.presentation.component.CategorySummaryRow
 import com.kelotra.app.presentation.component.MetricGrid
@@ -23,9 +28,24 @@ import com.kelotra.app.presentation.component.SectionCard
 
 @Composable
 fun DashboardScreen(
+    assets: List<Asset> = DummyKelotraData.assets,
+    categories: List<Category> = DummyKelotraData.categories,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(20.dp),
 ) {
+    val metrics = listOf(
+        DashboardMetric("Total aset", assets.sumOf { it.quantity }, "Unit aset terdaftar"),
+        DashboardMetric("Aset tersedia", assets.sumOf { it.availableQuantity }, "Unit siap dipinjam"),
+        DashboardMetric("Dipinjam", assets.sumOf { it.quantity - it.availableQuantity }, "Unit sedang digunakan"),
+        DashboardMetric("Aset rusak", assets.count { it.condition == AssetCondition.DAMAGED }, "Jenis aset perlu tindak lanjut"),
+    )
+    val categorySummaries = categories.map { category ->
+        CategorySummary(
+            category = category,
+            totalAssets = assets.filter { it.categoryId == category.id }.sumOf { it.quantity },
+        )
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -39,17 +59,25 @@ fun DashboardScreen(
         }
 
         item {
-            MetricGrid(metrics = DummyKelotraData.dashboardMetrics)
+            MetricGrid(metrics = metrics)
         }
 
         item {
-            DashboardPanels()
+            DashboardPanels(
+                assets = assets,
+                categories = categories,
+                categorySummaries = categorySummaries,
+            )
         }
     }
 }
 
 @Composable
-private fun DashboardPanels() {
+private fun DashboardPanels(
+    assets: List<Asset>,
+    categories: List<Category>,
+    categorySummaries: List<CategorySummary>,
+) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= 920.dp) {
             Row(
@@ -57,7 +85,12 @@ private fun DashboardPanels() {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 RecentActivityPanel(modifier = Modifier.weight(1.2f))
-                CategorySummaryPanel(modifier = Modifier.weight(1f))
+                CategorySummaryPanel(
+                    assets = assets,
+                    categories = categories,
+                    categorySummaries = categorySummaries,
+                    modifier = Modifier.weight(1f),
+                )
             }
         } else {
             Column(
@@ -65,7 +98,11 @@ private fun DashboardPanels() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 RecentActivityPanel()
-                CategorySummaryPanel()
+                CategorySummaryPanel(
+                    assets = assets,
+                    categories = categories,
+                    categorySummaries = categorySummaries,
+                )
             }
         }
     }
@@ -88,18 +125,23 @@ private fun RecentActivityPanel(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CategorySummaryPanel(modifier: Modifier = Modifier) {
+private fun CategorySummaryPanel(
+    assets: List<Asset>,
+    categories: List<Category>,
+    categorySummaries: List<CategorySummary>,
+    modifier: Modifier = Modifier,
+) {
     SectionCard(
         title = "Aset berdasarkan kategori",
-        trailing = "${DummyKelotraData.categories.size} kategori",
+        trailing = "${categories.size} kategori",
         modifier = modifier,
     ) {
-        DummyKelotraData.categorySummaries.forEachIndexed { index, summary ->
+        categorySummaries.forEachIndexed { index, summary ->
             CategorySummaryRow(
                 summary = summary,
-                totalAssets = DummyKelotraData.assets.size,
+                totalAssets = assets.sumOf { it.quantity },
             )
-            if (index != DummyKelotraData.categorySummaries.lastIndex) {
+            if (index != categorySummaries.lastIndex) {
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
