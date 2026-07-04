@@ -2,11 +2,22 @@ package com.kelotra.app.data
 
 import com.kelotra.app.domain.model.Asset
 import com.kelotra.app.domain.model.AssetCondition
+import com.kelotra.app.domain.model.BorrowRequestStatus
+import com.kelotra.app.domain.model.Borrowing
+import com.kelotra.app.domain.model.BorrowingRequestFormData
+import com.kelotra.app.domain.model.BorrowingStatus
 import com.kelotra.app.domain.model.Category
+import com.kelotra.app.domain.model.ActivityType
+import com.kelotra.app.domain.model.InventoryActivity
+import com.kelotra.app.domain.model.MemberNotification
+import com.kelotra.app.domain.model.ReturnRequestFormData
+import com.kelotra.app.domain.model.ReturnVerificationFormData
 import com.kelotra.app.domain.validation.AssetFormData
 import com.kelotra.app.domain.validation.AssetFormValidator
+import com.kelotra.app.domain.validation.BorrowingFormValidator
 import com.kelotra.app.domain.validation.CategoryFormData
 import com.kelotra.app.domain.validation.CategoryFormValidator
+import com.kelotra.app.domain.validation.ReturnFormValidator
 
 sealed class RepositoryResult<out T> {
     data class Success<T>(val data: T) : RepositoryResult<T>()
@@ -16,12 +27,18 @@ sealed class RepositoryResult<out T> {
 class InMemoryInventoryRepository(
     initialAssets: List<Asset> = defaultAssets,
     initialCategories: List<Category> = defaultCategories,
-    private val now: () -> String = { "5 Juli 2026" },
+    initialBorrowings: List<Borrowing> = defaultBorrowings,
+    initialActivities: List<InventoryActivity> = defaultActivities,
+    private val now: () -> String = { "2026-07-05" },
 ) {
     private val assets = initialAssets.toMutableList()
     private val categories = initialCategories.toMutableList()
+    private val borrowings = initialBorrowings.toMutableList()
+    private val activities = initialActivities.toMutableList()
     private var nextAssetIndex = initialAssets.size + 1
     private var nextCategoryIndex = initialCategories.size + 1
+    private var nextBorrowingIndex = initialBorrowings.size + 1
+    private var nextActivityIndex = initialActivities.size + 1
 
     fun getAssets(): List<Asset> = assets.toList()
 
@@ -32,6 +49,81 @@ class InMemoryInventoryRepository(
 
     fun countAssetsInCategory(categoryId: String): Int =
         assets.count { it.categoryId == categoryId }
+
+    fun getBorrowings(currentDate: String = now()): List<Borrowing> {
+        updateOverdueStatuses(currentDate)
+        return borrowings.toList()
+    }
+
+    fun getBorrowingsForUser(borrowerId: String, currentDate: String = now()): List<Borrowing> =
+        getBorrowings(currentDate).filter { it.borrowerId == borrowerId }
+
+    fun getActivityHistory(): List<InventoryActivity> =
+        activities.toList().asReversed()
+
+    fun getNotificationsForUser(borrowerId: String, currentDate: String = now()): List<MemberNotification> {
+        val userBorrowings = getBorrowingsForUser(borrowerId, currentDate)
+        return userBorrowings.flatMap { borrowing ->
+            buildList {
+                when (borrowing.requestStatus) {
+                    BorrowRequestStatus.APPROVED -> add(
+                        MemberNotification(
+                            id = "notif-approved-${borrowing.id}",
+                            title = "Pengajuan disetujui",
+                            description = "${borrowing.assetName} untuk ${borrowing.eventName} sudah disetujui.",
+                            timestamp = borrowing.borrowDate,
+                        ),
+                    )
+                    BorrowRequestStatus.REJECTED -> add(
+                        MemberNotification(
+                            id = "notif-rejected-${borrowing.id}",
+                            title = "Pengajuan ditolak",
+                            description = borrowing.rejectionReason ?: "Pengajuan ${borrowing.assetName} ditolak admin.",
+                            timestamp = borrowing.borrowDate,
+                        ),
+                    )
+                    BorrowRequestStatus.PENDING -> Unit
+                }
+
+                if (
+                    borrowing.requestStatus == BorrowRequestStatus.APPROVED &&
+                    borrowing.borrowingStatus == BorrowingStatus.BORROWED &&
+                    borrowing.dueDate >= currentDate
+                ) {
+                    add(
+                        MemberNotification(
+                            id = "notif-due-${borrowing.id}",
+                            title = "Batas pengembalian mendekat",
+                            description = "${borrowing.assetName} perlu dikembalikan paling lambat ${borrowing.dueDate}.",
+                            timestamp = currentDate,
+                        ),
+                    )
+                }
+
+                if (borrowing.borrowingStatus == BorrowingStatus.RETURN_REQUESTED) {
+                    add(
+                        MemberNotification(
+                            id = "notif-return-requested-${borrowing.id}",
+                            title = "Pengembalian sedang diverifikasi",
+                            description = "Admin sedang memeriksa pengembalian ${borrowing.assetName}.",
+                            timestamp = borrowing.returnDate ?: currentDate,
+                        ),
+                    )
+                }
+
+                if (borrowing.borrowingStatus == BorrowingStatus.RETURNED) {
+                    add(
+                        MemberNotification(
+                            id = "notif-returned-${borrowing.id}",
+                            title = "Pengembalian berhasil dikonfirmasi",
+                            description = "${borrowing.assetName} sudah selesai diverifikasi admin.",
+                            timestamp = borrowing.returnDate ?: currentDate,
+                        ),
+                    )
+                }
+            }
+        }
+    }
 
     fun createAsset(form: AssetFormData): RepositoryResult<Asset> {
         val preparedForm = form.withResolvedCategoryName()
@@ -61,6 +153,11 @@ class InMemoryInventoryRepository(
         )
 
         assets.add(asset)
+        addActivity(
+            title = "Aset ditambah",
+            description = "${asset.name} (${asset.assetCode}) ditambahkan ke Data Aset.",
+            type = ActivityType.ASSET_CREATED,
+        )
         return RepositoryResult.Success(asset)
     }
 
@@ -95,12 +192,22 @@ class InMemoryInventoryRepository(
         )
 
         assets[index] = updated
+        addActivity(
+            title = "Aset diubah",
+            description = "${updated.name} (${updated.assetCode}) diperbarui.",
+            type = ActivityType.UPDATED,
+        )
         return RepositoryResult.Success(updated)
     }
 
     fun deleteAsset(assetId: String): RepositoryResult<Unit> {
         val removed = assets.removeAll { it.id == assetId }
         return if (removed) {
+            addActivity(
+                title = "Aset dihapus",
+                description = "Satu data aset dihapus dari repository lokal.",
+                type = ActivityType.ASSET_DELETED,
+            )
             RepositoryResult.Success(Unit)
         } else {
             RepositoryResult.Error("Aset tidak ditemukan.")
@@ -175,6 +282,208 @@ class InMemoryInventoryRepository(
         }
     }
 
+    fun requestBorrowing(form: BorrowingRequestFormData): RepositoryResult<Borrowing> {
+        val asset = findAssetById(form.assetId)
+            ?: return RepositoryResult.Error("Aset tidak ditemukan.")
+        val validation = BorrowingFormValidator.validate(form, asset.availableQuantity)
+        if (!validation.isValid) {
+            return RepositoryResult.Error("Form pengajuan belum valid.")
+        }
+
+        val borrowing = Borrowing(
+            id = nextBorrowingId(),
+            assetId = asset.id,
+            assetName = asset.name,
+            borrowerId = form.borrowerId,
+            borrowerName = form.borrowerName.trim(),
+            borrowerContact = form.borrowerContact.trim(),
+            eventName = form.eventName.trim(),
+            quantity = form.quantity ?: 0,
+            borrowDate = form.borrowDate.trim(),
+            dueDate = form.dueDate.trim(),
+            returnDate = null,
+            requestStatus = BorrowRequestStatus.PENDING,
+            borrowingStatus = BorrowingStatus.BORROWED,
+            returnCondition = null,
+            notes = form.notes.trim(),
+            rejectionReason = null,
+        )
+
+        borrowings.add(borrowing)
+        addActivity(
+            title = "Pengajuan peminjaman dibuat",
+            description = "${borrowing.borrowerName} mengajukan ${borrowing.assetName} untuk ${borrowing.eventName}.",
+            type = ActivityType.BORROWED,
+        )
+        return RepositoryResult.Success(borrowing)
+    }
+
+    fun approveBorrowing(borrowingId: String): RepositoryResult<Borrowing> {
+        val borrowingIndex = borrowings.indexOfFirst { it.id == borrowingId }
+        if (borrowingIndex == -1) {
+            return RepositoryResult.Error("Pengajuan tidak ditemukan.")
+        }
+
+        val borrowing = borrowings[borrowingIndex]
+        if (borrowing.requestStatus != BorrowRequestStatus.PENDING) {
+            return RepositoryResult.Error("Pengajuan sudah diproses.")
+        }
+
+        val assetIndex = assets.indexOfFirst { it.id == borrowing.assetId }
+        if (assetIndex == -1) {
+            return RepositoryResult.Error("Aset tidak ditemukan.")
+        }
+
+        val asset = assets[assetIndex]
+        if (borrowing.quantity > asset.availableQuantity) {
+            return RepositoryResult.Error("Stok tersedia tidak mencukupi.")
+        }
+
+        assets[assetIndex] = asset.copy(
+            availableQuantity = asset.availableQuantity - borrowing.quantity,
+            updatedAt = now(),
+        )
+        val updated = borrowing.copy(
+            requestStatus = BorrowRequestStatus.APPROVED,
+            borrowingStatus = BorrowingStatus.BORROWED,
+        )
+        borrowings[borrowingIndex] = updated
+        addActivity(
+            title = "Peminjaman disetujui",
+            description = "${updated.borrowerName} meminjam ${updated.quantity} ${updated.assetName}.",
+            type = ActivityType.BORROW_APPROVED,
+        )
+        return RepositoryResult.Success(updated)
+    }
+
+    fun rejectBorrowing(borrowingId: String, reason: String): RepositoryResult<Borrowing> {
+        val borrowingIndex = borrowings.indexOfFirst { it.id == borrowingId }
+        if (borrowingIndex == -1) {
+            return RepositoryResult.Error("Pengajuan tidak ditemukan.")
+        }
+
+        val borrowing = borrowings[borrowingIndex]
+        if (borrowing.requestStatus != BorrowRequestStatus.PENDING) {
+            return RepositoryResult.Error("Pengajuan sudah diproses.")
+        }
+
+        val updated = borrowing.copy(
+            requestStatus = BorrowRequestStatus.REJECTED,
+            rejectionReason = reason.ifBlank { "Tidak ada alasan tambahan." },
+        )
+        borrowings[borrowingIndex] = updated
+        addActivity(
+            title = "Peminjaman ditolak",
+            description = "Pengajuan ${updated.assetName} dari ${updated.borrowerName} ditolak.",
+            type = ActivityType.BORROW_REJECTED,
+        )
+        return RepositoryResult.Success(updated)
+    }
+
+    fun requestReturn(borrowingId: String, form: ReturnRequestFormData): RepositoryResult<Borrowing> {
+        val borrowingIndex = borrowings.indexOfFirst { it.id == borrowingId }
+        if (borrowingIndex == -1) {
+            return RepositoryResult.Error("Peminjaman tidak ditemukan.")
+        }
+
+        val borrowing = borrowings[borrowingIndex]
+        if (borrowing.requestStatus != BorrowRequestStatus.APPROVED) {
+            return RepositoryResult.Error("Peminjaman belum disetujui.")
+        }
+        if (borrowing.borrowingStatus == BorrowingStatus.RETURNED) {
+            return RepositoryResult.Error("Peminjaman sudah dikembalikan.")
+        }
+
+        val validation = ReturnFormValidator.validateRequest(form, borrowing.quantity)
+        if (!validation.isValid) {
+            return RepositoryResult.Error("Form pengembalian belum valid.")
+        }
+
+        val updated = borrowing.copy(
+            borrowingStatus = BorrowingStatus.RETURN_REQUESTED,
+            returnDate = form.returnDate.trim(),
+            returnCondition = form.returnCondition,
+            notes = mergeNotes(borrowing.notes, "Pengembalian: ${form.notes.trim()}"),
+        )
+        borrowings[borrowingIndex] = updated
+        addActivity(
+            title = "Pengembalian diajukan",
+            description = "${updated.borrowerName} mengajukan pengembalian ${updated.assetName}.",
+            type = ActivityType.RETURNED,
+        )
+        return RepositoryResult.Success(updated)
+    }
+
+    fun verifyReturn(borrowingId: String, form: ReturnVerificationFormData): RepositoryResult<Borrowing> {
+        val borrowingIndex = borrowings.indexOfFirst { it.id == borrowingId }
+        if (borrowingIndex == -1) {
+            return RepositoryResult.Error("Pengembalian tidak ditemukan.")
+        }
+
+        val borrowing = borrowings[borrowingIndex]
+        if (borrowing.borrowingStatus != BorrowingStatus.RETURN_REQUESTED) {
+            return RepositoryResult.Error("Pengembalian belum diajukan.")
+        }
+
+        val validation = ReturnFormValidator.validateVerification(form, borrowing.quantity)
+        if (!validation.isValid) {
+            return RepositoryResult.Error("Form verifikasi belum valid.")
+        }
+
+        val assetIndex = assets.indexOfFirst { it.id == borrowing.assetId }
+        if (assetIndex == -1) {
+            return RepositoryResult.Error("Aset tidak ditemukan.")
+        }
+
+        val acceptedQuantity = form.acceptedQuantity ?: 0
+        val asset = assets[assetIndex]
+        val updatedAsset = when (form.returnCondition) {
+            AssetCondition.GOOD -> asset.copy(
+                availableQuantity = (asset.availableQuantity + acceptedQuantity).coerceAtMost(asset.quantity),
+                updatedAt = now(),
+            )
+            AssetCondition.DAMAGED,
+            AssetCondition.LOST -> asset.copy(
+                condition = form.returnCondition,
+                updatedAt = now(),
+            )
+        }
+        assets[assetIndex] = updatedAsset
+
+        val updatedBorrowing = borrowing.copy(
+            borrowingStatus = BorrowingStatus.RETURNED,
+            returnCondition = form.returnCondition,
+            notes = mergeNotes(borrowing.notes, "Verifikasi admin: ${form.notes.trim()}"),
+        )
+        borrowings[borrowingIndex] = updatedBorrowing
+        addActivity(
+            title = "Pengembalian diverifikasi",
+            description = "${updatedBorrowing.assetName} dari ${updatedBorrowing.borrowerName} dikonfirmasi ${form.returnCondition.label}.",
+            type = ActivityType.RETURN_VERIFIED,
+        )
+        if (form.returnCondition == AssetCondition.DAMAGED || form.returnCondition == AssetCondition.LOST) {
+            addActivity(
+                title = "Aset ditandai ${form.returnCondition.label}",
+                description = "${updatedBorrowing.assetName} ditandai ${form.returnCondition.label.lowercase()} setelah pengembalian.",
+                type = ActivityType.ASSET_FLAGGED,
+            )
+        }
+        return RepositoryResult.Success(updatedBorrowing)
+    }
+
+    fun updateOverdueStatuses(currentDate: String = now()) {
+        for (index in borrowings.indices) {
+            val borrowing = borrowings[index]
+            if (
+                borrowing.requestStatus == BorrowRequestStatus.APPROVED &&
+                borrowing.borrowingStatus == BorrowingStatus.BORROWED &&
+                borrowing.dueDate < currentDate
+            ) {
+                borrowings[index] = borrowing.copy(borrowingStatus = BorrowingStatus.OVERDUE)
+            }
+        }
+    }
+
     private fun AssetFormData.withResolvedCategoryName(): AssetFormData {
         val category = categories.firstOrNull { it.id == categoryId }
         return if (category == null) {
@@ -189,6 +498,33 @@ class InMemoryInventoryRepository(
 
     private fun nextCategoryId(): String =
         "cat-${nextCategoryIndex++}"
+
+    private fun nextBorrowingId(): String =
+        "borrowing-${nextBorrowingIndex++}"
+
+    private fun nextActivityId(): String =
+        "activity-${nextActivityIndex++}"
+
+    private fun addActivity(
+        title: String,
+        description: String,
+        type: ActivityType,
+    ) {
+        activities.add(
+            InventoryActivity(
+                id = nextActivityId(),
+                title = title,
+                description = description,
+                timestamp = now(),
+                type = type,
+            ),
+        )
+    }
+
+    private fun mergeNotes(existing: String, addition: String): String =
+        listOf(existing, addition)
+            .filter { it.isNotBlank() }
+            .joinToString(separator = "\n")
 
     companion object {
         val defaultCategories = listOf(
@@ -292,6 +628,87 @@ class InMemoryInventoryRepository(
                 description = "Banner reusable untuk booth dan area registrasi.",
                 createdAt = "1 Juli 2026",
                 updatedAt = "5 Juli 2026",
+            ),
+        )
+
+        val defaultBorrowings = listOf(
+            Borrowing(
+                id = "borrowing-001",
+                assetId = "asset-003",
+                assetName = "Proyektor Epson",
+                borrowerId = "user-member",
+                borrowerName = "Nadia Putri",
+                borrowerContact = "0812-3456-7890",
+                eventName = "Rapat Koordinasi BEM",
+                quantity = 1,
+                borrowDate = "2026-07-06",
+                dueDate = "2026-07-08",
+                returnDate = null,
+                requestStatus = BorrowRequestStatus.PENDING,
+                borrowingStatus = BorrowingStatus.BORROWED,
+                returnCondition = null,
+                notes = "Dipakai untuk presentasi program kerja.",
+                rejectionReason = null,
+            ),
+            Borrowing(
+                id = "borrowing-002",
+                assetId = "asset-001",
+                assetName = "Stand Mic",
+                borrowerId = "user-member",
+                borrowerName = "Nadia Putri",
+                borrowerContact = "0812-3456-7890",
+                eventName = "Seminar Nasional",
+                quantity = 2,
+                borrowDate = "2026-07-03",
+                dueDate = "2026-07-07",
+                returnDate = null,
+                requestStatus = BorrowRequestStatus.APPROVED,
+                borrowingStatus = BorrowingStatus.BORROWED,
+                returnCondition = null,
+                notes = "Untuk panggung utama.",
+                rejectionReason = null,
+            ),
+            Borrowing(
+                id = "borrowing-003",
+                assetId = "asset-005",
+                assetName = "Banner Event",
+                borrowerId = "user-member",
+                borrowerName = "Nadia Putri",
+                borrowerContact = "0812-3456-7890",
+                eventName = "Open Recruitment",
+                quantity = 1,
+                borrowDate = "2026-07-01",
+                dueDate = "2026-07-04",
+                returnDate = "2026-07-04",
+                requestStatus = BorrowRequestStatus.APPROVED,
+                borrowingStatus = BorrowingStatus.RETURN_REQUESTED,
+                returnCondition = AssetCondition.GOOD,
+                notes = "Pengembalian diajukan setelah acara selesai.",
+                rejectionReason = null,
+            ),
+        )
+
+        val defaultActivities = listOf(
+            InventoryActivity(
+                id = "activity-001",
+                title = "Aset ditambah",
+                description = "Data awal aset Kelotra dimuat ke repository lokal.",
+                timestamp = "2026-07-01",
+                type = ActivityType.ASSET_CREATED,
+            ),
+            InventoryActivity(
+                id = "activity-002",
+                title = "Peminjaman disetujui",
+                description = "Stand Mic disetujui untuk Seminar Nasional.",
+                timestamp = "2026-07-03",
+                type = ActivityType.BORROW_APPROVED,
+            ),
+            InventoryActivity(
+                id = "activity-003",
+                title = "Pengembalian diajukan",
+                description = "Banner Event menunggu verifikasi pengembalian.",
+                timestamp = "2026-07-04",
+                type = ActivityType.RETURNED,
             ),
         )
     }

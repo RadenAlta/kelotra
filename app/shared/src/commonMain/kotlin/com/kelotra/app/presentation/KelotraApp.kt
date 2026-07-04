@@ -25,18 +25,18 @@ import com.kelotra.app.domain.model.Category
 import com.kelotra.app.navigation.KelotraDestination
 import com.kelotra.app.presentation.component.KelotraBottomNavigation
 import com.kelotra.app.presentation.component.KelotraSidebar
+import com.kelotra.app.presentation.screen.AdminActivityHistoryScreen
+import com.kelotra.app.presentation.screen.AdminBorrowingsScreen
+import com.kelotra.app.presentation.screen.AdminReturnsScreen
 import com.kelotra.app.presentation.screen.AssetsScreen
 import com.kelotra.app.presentation.screen.CategoriesScreen
 import com.kelotra.app.presentation.screen.DashboardScreen
-import com.kelotra.app.presentation.screen.HistoryScreen
-import com.kelotra.app.presentation.screen.LoansScreen
-import com.kelotra.app.presentation.screen.MemberAssetBrowserScreen
+import com.kelotra.app.presentation.screen.MemberAssetExplorerScreen
+import com.kelotra.app.presentation.screen.MemberBorrowingsScreen
 import com.kelotra.app.presentation.screen.MemberHomeScreen
-import com.kelotra.app.presentation.screen.MemberLoansScreen
-import com.kelotra.app.presentation.screen.MemberNotificationsScreen
+import com.kelotra.app.presentation.screen.MemberNotificationCenterScreen
 import com.kelotra.app.presentation.screen.MemberProfileScreen
 import com.kelotra.app.presentation.screen.PlaceholderScreen
-import com.kelotra.app.presentation.screen.ReturnsScreen
 import com.kelotra.app.presentation.screen.RoleSelectorScreen
 import com.kelotra.app.presentation.screen.SettingsScreen
 import com.kelotra.app.presentation.theme.KelotraSurface
@@ -233,9 +233,23 @@ private fun DestinationContent(
             onDataChanged = onRepositoryChanged,
             contentPadding = contentPadding,
         )
-        KelotraDestination.ADMIN_LOANS -> LoansScreen(contentPadding = contentPadding)
-        KelotraDestination.ADMIN_RETURNS -> ReturnsScreen(contentPadding = contentPadding)
-        KelotraDestination.ADMIN_HISTORY -> HistoryScreen(contentPadding = contentPadding)
+        KelotraDestination.ADMIN_LOANS -> AdminBorrowingsScreen(
+            repository = repository,
+            dataVersion = dataVersion,
+            onDataChanged = onRepositoryChanged,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.ADMIN_RETURNS -> AdminReturnsScreen(
+            repository = repository,
+            dataVersion = dataVersion,
+            onDataChanged = onRepositoryChanged,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.ADMIN_HISTORY -> AdminActivityHistoryScreen(
+            repository = repository,
+            dataVersion = dataVersion,
+            contentPadding = contentPadding,
+        )
         KelotraDestination.ADMIN_REPORTS -> PlaceholderScreen(
             title = "Laporan",
             subtitle = "Ringkasan laporan aset dan aktivitas untuk kebutuhan audit.",
@@ -268,15 +282,26 @@ private fun DestinationContent(
             assets = assets,
             contentPadding = contentPadding,
         )
-        KelotraDestination.MEMBER_ASSETS -> MemberAssetBrowserScreen(
-            assets = assets,
-            contentPadding = contentPadding,
-        )
-        KelotraDestination.MEMBER_LOANS -> MemberLoansScreen(
+        KelotraDestination.MEMBER_ASSETS -> MemberAssetExplorerScreen(
             currentUser = currentUser,
+            repository = repository,
+            dataVersion = dataVersion,
+            onDataChanged = onRepositoryChanged,
             contentPadding = contentPadding,
         )
-        KelotraDestination.MEMBER_NOTIFICATIONS -> MemberNotificationsScreen(contentPadding = contentPadding)
+        KelotraDestination.MEMBER_LOANS -> MemberBorrowingsScreen(
+            currentUser = currentUser,
+            repository = repository,
+            dataVersion = dataVersion,
+            onDataChanged = onRepositoryChanged,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.MEMBER_NOTIFICATIONS -> MemberNotificationCenterScreen(
+            currentUser = currentUser,
+            repository = repository,
+            dataVersion = dataVersion,
+            contentPadding = contentPadding,
+        )
         KelotraDestination.MEMBER_PROFILE -> MemberProfileScreen(
             currentUser = currentUser,
             onSwitchAccount = onSwitchAccount,

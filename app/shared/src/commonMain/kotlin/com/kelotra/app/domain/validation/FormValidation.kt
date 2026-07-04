@@ -1,6 +1,9 @@
 package com.kelotra.app.domain.validation
 
 import com.kelotra.app.domain.model.AssetCondition
+import com.kelotra.app.domain.model.BorrowingRequestFormData
+import com.kelotra.app.domain.model.ReturnRequestFormData
+import com.kelotra.app.domain.model.ReturnVerificationFormData
 
 data class ValidationResult(
     val errors: Map<String, String>,
@@ -75,6 +78,83 @@ object CategoryFormValidator {
 
         if (form.name.isBlank()) {
             errors[FIELD_NAME] = "Nama kategori wajib diisi."
+        }
+
+        return ValidationResult(errors)
+    }
+}
+
+object BorrowingFormValidator {
+    const val FIELD_BORROWER_NAME = "borrowerName"
+    const val FIELD_BORROWER_CONTACT = "borrowerContact"
+    const val FIELD_EVENT_NAME = "eventName"
+    const val FIELD_ASSET = "assetId"
+    const val FIELD_QUANTITY = "quantity"
+    const val FIELD_BORROW_DATE = "borrowDate"
+    const val FIELD_DUE_DATE = "dueDate"
+
+    fun validate(form: BorrowingRequestFormData, availableQuantity: Int): ValidationResult {
+        val errors = mutableMapOf<String, String>()
+
+        if (form.borrowerName.isBlank()) {
+            errors[FIELD_BORROWER_NAME] = "Nama peminjam wajib diisi."
+        }
+        if (form.borrowerContact.isBlank()) {
+            errors[FIELD_BORROWER_CONTACT] = "Nomor WhatsApp wajib diisi."
+        }
+        if (form.eventName.isBlank()) {
+            errors[FIELD_EVENT_NAME] = "Nama kegiatan wajib diisi."
+        }
+        if (form.assetId.isBlank()) {
+            errors[FIELD_ASSET] = "Aset wajib dipilih."
+        }
+        if (form.borrowDate.isBlank()) {
+            errors[FIELD_BORROW_DATE] = "Tanggal pinjam wajib diisi."
+        }
+        if (form.dueDate.isBlank()) {
+            errors[FIELD_DUE_DATE] = "Batas pengembalian wajib diisi."
+        }
+
+        val quantity = form.quantity
+        if (quantity == null || quantity <= 0) {
+            errors[FIELD_QUANTITY] = "Jumlah pinjam harus lebih dari 0."
+        } else if (quantity > availableQuantity) {
+            errors[FIELD_QUANTITY] = "Jumlah pinjam melebihi stok tersedia."
+        }
+
+        return ValidationResult(errors)
+    }
+}
+
+object ReturnFormValidator {
+    const val FIELD_RETURN_DATE = "returnDate"
+    const val FIELD_QUANTITY = "returnedQuantity"
+    const val FIELD_ACCEPTED_QUANTITY = "acceptedQuantity"
+
+    fun validateRequest(form: ReturnRequestFormData, borrowedQuantity: Int): ValidationResult {
+        val errors = mutableMapOf<String, String>()
+
+        if (form.returnDate.isBlank()) {
+            errors[FIELD_RETURN_DATE] = "Tanggal pengembalian wajib diisi."
+        }
+        val returnedQuantity = form.returnedQuantity
+        if (returnedQuantity == null || returnedQuantity <= 0) {
+            errors[FIELD_QUANTITY] = "Jumlah dikembalikan harus lebih dari 0."
+        } else if (returnedQuantity > borrowedQuantity) {
+            errors[FIELD_QUANTITY] = "Jumlah dikembalikan tidak boleh melebihi jumlah pinjam."
+        }
+
+        return ValidationResult(errors)
+    }
+
+    fun validateVerification(form: ReturnVerificationFormData, borrowedQuantity: Int): ValidationResult {
+        val errors = mutableMapOf<String, String>()
+
+        val acceptedQuantity = form.acceptedQuantity
+        if (acceptedQuantity == null || acceptedQuantity <= 0) {
+            errors[FIELD_ACCEPTED_QUANTITY] = "Jumlah diterima harus lebih dari 0."
+        } else if (acceptedQuantity > borrowedQuantity) {
+            errors[FIELD_ACCEPTED_QUANTITY] = "Jumlah diterima tidak boleh melebihi jumlah pinjam."
         }
 
         return ValidationResult(errors)

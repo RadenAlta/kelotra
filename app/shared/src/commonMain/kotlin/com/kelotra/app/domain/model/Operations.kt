@@ -10,10 +10,15 @@ data class InventoryActivity(
 
 enum class ActivityType(val label: String) {
     ASSET_CREATED("Aset baru"),
+    ASSET_DELETED("Aset dihapus"),
     BORROWED("Peminjaman"),
+    BORROW_APPROVED("Peminjaman disetujui"),
+    BORROW_REJECTED("Peminjaman ditolak"),
     RETURNED("Pengembalian"),
+    RETURN_VERIFIED("Pengembalian diverifikasi"),
     MAINTENANCE("Perawatan"),
     UPDATED("Pembaruan"),
+    ASSET_FLAGGED("Aset ditandai"),
 }
 
 data class LoanRecord(

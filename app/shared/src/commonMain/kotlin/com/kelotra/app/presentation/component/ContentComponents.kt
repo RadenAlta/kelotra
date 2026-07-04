@@ -544,10 +544,15 @@ fun InfoItem(
 private fun ActivityMarker(type: ActivityType) {
     val color = when (type) {
         ActivityType.ASSET_CREATED -> KelotraGreen
+        ActivityType.ASSET_DELETED -> KelotraDanger
         ActivityType.BORROWED -> KelotraInfo
+        ActivityType.BORROW_APPROVED -> KelotraSuccess
+        ActivityType.BORROW_REJECTED -> KelotraDanger
         ActivityType.RETURNED -> KelotraSuccess
+        ActivityType.RETURN_VERIFIED -> KelotraSuccess
         ActivityType.MAINTENANCE -> KelotraWarning
         ActivityType.UPDATED -> KelotraMuted
+        ActivityType.ASSET_FLAGGED -> KelotraWarning
     }
 
     Surface(
