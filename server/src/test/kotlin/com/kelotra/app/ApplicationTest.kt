@@ -17,4 +17,15 @@ class ApplicationTest {
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("Hello, Ktor!", response.bodyAsText())
     }
+
+    @Test
+    fun testHealth() = testApplication {
+        application {
+            module()
+        }
+        val response = client.get("/health")
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(ContentType.Application.Json, response.contentType())
+        assertEquals("""{"status":"ok","service":"kelotra-server"}""", response.bodyAsText())
+    }
 }
