@@ -76,6 +76,54 @@ class BorrowingWorkflowRepositoryTest {
     }
 
     @Test
+    fun cannotRequestReturnTwiceBeforeVerification() {
+        val repository = cleanRepository()
+        val asset = repository.getAssets().first()
+        val request = repository.requestBorrowing(validBorrowingForm(assetId = asset.id, quantity = 1))
+        assertIs<RepositoryResult.Success<*>>(request)
+        val borrowing = repository.getBorrowings().first()
+        assertIs<RepositoryResult.Success<*>>(repository.approveBorrowing(borrowing.id))
+        assertIs<RepositoryResult.Success<*>>(
+            repository.requestReturn(
+                borrowing.id,
+                ReturnRequestFormData(
+                    returnDate = "2026-07-06",
+                    returnedQuantity = 1,
+                    returnCondition = AssetCondition.GOOD,
+                    notes = "Pengembalian pertama.",
+                ),
+            ),
+        )
+
+        val secondRequest = repository.requestReturn(
+            borrowing.id,
+            ReturnRequestFormData(
+                returnDate = "2026-07-06",
+                returnedQuantity = 1,
+                returnCondition = AssetCondition.GOOD,
+                notes = "Pengembalian kedua.",
+            ),
+        )
+
+        assertIs<RepositoryResult.Error>(secondRequest)
+    }
+
+    @Test
+    fun cannotDeleteAssetWithActiveBorrowing() {
+        val repository = cleanRepository()
+        val asset = repository.getAssets().first()
+        val request = repository.requestBorrowing(validBorrowingForm(assetId = asset.id, quantity = 1))
+        assertIs<RepositoryResult.Success<*>>(request)
+        val borrowing = repository.getBorrowings().first()
+        assertIs<RepositoryResult.Success<*>>(repository.approveBorrowing(borrowing.id))
+
+        val delete = repository.deleteAsset(asset.id)
+
+        assertIs<RepositoryResult.Error>(delete)
+        assertEquals(asset.id, repository.getAssets().first().id)
+    }
+
+    @Test
     fun overdueStatusIsAppliedAfterDueDate() {
         val repository = cleanRepository()
         val asset = repository.getAssets().first()

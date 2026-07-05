@@ -5,6 +5,13 @@
 xcuserdata
 !src/**/build/
 local.properties
+.env
+.env.local
+.env.*.local
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
 .idea
 .DS_Store
 captures

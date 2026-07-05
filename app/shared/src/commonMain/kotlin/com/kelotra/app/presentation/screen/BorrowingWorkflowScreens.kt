@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -761,7 +762,10 @@ private fun BorrowingRequestDialog(
         onDismissRequest = onDismiss,
         title = { Text("Ajukan Peminjaman") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 InfoGrid(
                     items = listOf(
                         "Aset" to asset.name,
@@ -876,7 +880,10 @@ private fun ReturnRequestDialog(
         onDismissRequest = onDismiss,
         title = { Text("Ajukan Pengembalian") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 InfoGrid(
                     items = listOf(
                         "Aset" to borrowing.assetName,
@@ -961,7 +968,10 @@ private fun ReturnVerificationDialog(
         onDismissRequest = onDismiss,
         title = { Text("Verifikasi Pengembalian") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 InfoGrid(
                     items = listOf(
                         "Aset" to borrowing.assetName,
@@ -1034,7 +1044,10 @@ private fun BorrowingDetailDialog(
         onDismissRequest = onDismiss,
         title = { Text("Detail Peminjaman") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 BorrowingStatusChip(borrowing)
                 InfoGrid(
                     items = listOf(
@@ -1096,7 +1109,10 @@ private fun MemberAssetDetailDialog(
         onDismissRequest = onDismiss,
         title = { Text("Detail Aset") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 AssetConditionChip(condition = asset.condition)
                 InfoGrid(
                     items = listOf(
@@ -1139,7 +1155,10 @@ private fun RejectionDialog(
         onDismissRequest = onDismiss,
         title = { Text("Tolak Pengajuan") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     text = "${borrowing.borrowerName} mengajukan ${borrowing.assetName}.",
                     style = MaterialTheme.typography.bodySmall,

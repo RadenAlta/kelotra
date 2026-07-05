@@ -201,17 +201,20 @@ class InMemoryInventoryRepository(
     }
 
     fun deleteAsset(assetId: String): RepositoryResult<Unit> {
-        val removed = assets.removeAll { it.id == assetId }
-        return if (removed) {
-            addActivity(
-                title = "Aset dihapus",
-                description = "Satu data aset dihapus dari repository lokal.",
-                type = ActivityType.ASSET_DELETED,
-            )
-            RepositoryResult.Success(Unit)
-        } else {
-            RepositoryResult.Error("Aset tidak ditemukan.")
+        if (assets.none { it.id == assetId }) {
+            return RepositoryResult.Error("Aset tidak ditemukan.")
         }
+        if (borrowings.any { it.assetId == assetId && it.requestStatus != BorrowRequestStatus.REJECTED && it.borrowingStatus != BorrowingStatus.RETURNED }) {
+            return RepositoryResult.Error("Aset masih memiliki peminjaman aktif.")
+        }
+
+        assets.removeAll { it.id == assetId }
+        addActivity(
+            title = "Aset dihapus",
+            description = "Satu data aset dihapus dari repository lokal.",
+            type = ActivityType.ASSET_DELETED,
+        )
+        return RepositoryResult.Success(Unit)
     }
 
     fun createCategory(form: CategoryFormData): RepositoryResult<Category> {
@@ -392,6 +395,12 @@ class InMemoryInventoryRepository(
         }
         if (borrowing.borrowingStatus == BorrowingStatus.RETURNED) {
             return RepositoryResult.Error("Peminjaman sudah dikembalikan.")
+        }
+        if (borrowing.borrowingStatus == BorrowingStatus.RETURN_REQUESTED) {
+            return RepositoryResult.Error("Pengembalian sedang menunggu verifikasi admin.")
+        }
+        if (borrowing.borrowingStatus != BorrowingStatus.BORROWED && borrowing.borrowingStatus != BorrowingStatus.OVERDUE) {
+            return RepositoryResult.Error("Peminjaman tidak dapat diajukan pengembaliannya.")
         }
 
         val validation = ReturnFormValidator.validateRequest(form, borrowing.quantity)
