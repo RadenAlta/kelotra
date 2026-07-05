@@ -25,6 +25,9 @@ import com.kelotra.app.data.DashboardMetric
 import com.kelotra.app.data.DummyKelotraData
 import com.kelotra.app.domain.model.Asset
 import com.kelotra.app.domain.model.AssetCondition
+import com.kelotra.app.domain.model.BorrowRequestStatus
+import com.kelotra.app.domain.model.Borrowing
+import com.kelotra.app.domain.model.BorrowingStatus
 import com.kelotra.app.domain.model.CurrentUser
 import com.kelotra.app.presentation.component.ActivityRow
 import com.kelotra.app.presentation.component.AssetCard
@@ -43,9 +46,20 @@ import com.kelotra.app.presentation.theme.KelotraText
 fun MemberHomeScreen(
     currentUser: CurrentUser,
     assets: List<Asset> = DummyKelotraData.assets,
+    borrowings: List<Borrowing> = emptyList(),
+    notificationCount: Int = 0,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(20.dp),
 ) {
+    val activeBorrowings = borrowings.count {
+        it.requestStatus == BorrowRequestStatus.APPROVED &&
+            it.borrowingStatus != BorrowingStatus.RETURNED
+    }
+    val returnableBorrowings = borrowings.count {
+        it.requestStatus == BorrowRequestStatus.APPROVED &&
+            it.borrowingStatus == BorrowingStatus.BORROWED
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -67,17 +81,17 @@ fun MemberHomeScreen(
                     ),
                     DashboardMetric(
                         label = "Pinjaman saya",
-                        value = DummyKelotraData.loanRecords.count { it.borrowerName == currentUser.name },
+                        value = activeBorrowings,
                         helper = "Sedang berjalan",
                     ),
                     DashboardMetric(
                         label = "Notifikasi",
-                        value = 3,
+                        value = notificationCount,
                         helper = "Perlu dibaca",
                     ),
                     DashboardMetric(
                         label = "Pengembalian",
-                        value = 1,
+                        value = returnableBorrowings,
                         helper = "Siap diajukan",
                     ),
                 ),
@@ -259,7 +273,7 @@ fun SwitchAccountCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Text(
-            text = "Ganti akun demo",
+            text = "Keluar",
             modifier = Modifier.padding(16.dp),
             style = MaterialTheme.typography.titleSmall,
             color = KelotraGreen,

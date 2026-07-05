@@ -30,6 +30,9 @@ object DummyKelotraData {
 
     val demoUsers = listOf(adminUser, memberUser)
 
+    fun userForRole(role: UserRole): CurrentUser =
+        demoUsers.first { it.role == role }
+
     val categories = InMemoryInventoryRepository.defaultCategories
 
     val assets = InMemoryInventoryRepository.defaultAssets

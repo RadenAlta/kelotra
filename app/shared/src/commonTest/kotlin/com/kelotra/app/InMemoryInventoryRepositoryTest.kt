@@ -1,8 +1,11 @@
 package com.kelotra.app
 
 import com.kelotra.app.data.InMemoryInventoryRepository
+import com.kelotra.app.data.KelotraRepositoryState
 import com.kelotra.app.data.RepositoryResult
+import com.kelotra.app.data.persistence.KelotraPersistence
 import com.kelotra.app.domain.model.AssetCondition
+import com.kelotra.app.domain.model.UserRole
 import com.kelotra.app.domain.validation.AssetFormData
 import com.kelotra.app.domain.validation.CategoryFormData
 import kotlin.test.Test
@@ -95,6 +98,34 @@ class InMemoryInventoryRepositoryTest {
         assertEquals(0, repository.getCategories().size)
     }
 
+    @Test
+    fun repositoryLoadsSavedLocalState() {
+        val persistence = FakeKelotraPersistence()
+        val repository = InMemoryInventoryRepository(
+            initialAssets = emptyList(),
+            initialCategories = InMemoryInventoryRepository.defaultCategories.take(1),
+            initialBorrowings = emptyList(),
+            initialActivities = emptyList(),
+            now = { "Hari ini" },
+            persistence = persistence,
+        )
+
+        repository.setCurrentUserRole(UserRole.MEMBER)
+        val createResult = repository.createAsset(validAssetForm())
+        assertIs<RepositoryResult.Success<*>>(createResult)
+
+        val restoredRepository = InMemoryInventoryRepository(
+            initialAssets = emptyList(),
+            initialCategories = emptyList(),
+            initialBorrowings = emptyList(),
+            initialActivities = emptyList(),
+            persistence = persistence,
+        )
+
+        assertEquals(1, restoredRepository.getAssets().size)
+        assertEquals(UserRole.MEMBER, restoredRepository.getCurrentUserRole())
+    }
+
     private fun validAssetForm(
         name: String = "Stand Mic",
         quantity: Int = 12,
@@ -111,4 +142,18 @@ class InMemoryInventoryRepositoryTest {
             location = "Gudang",
             description = "Stand microphone.",
         )
+
+    private class FakeKelotraPersistence : KelotraPersistence {
+        private var savedState: KelotraRepositoryState? = null
+
+        override fun load(): KelotraRepositoryState? = savedState
+
+        override fun save(state: KelotraRepositoryState) {
+            savedState = state
+        }
+
+        override fun clear() {
+            savedState = null
+        }
+    }
 }

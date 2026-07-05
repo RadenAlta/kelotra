@@ -56,6 +56,8 @@ import com.kelotra.app.domain.validation.ReturnFormValidator
 import com.kelotra.app.presentation.component.ActivityRow
 import com.kelotra.app.presentation.component.AssetConditionChip
 import com.kelotra.app.presentation.component.InfoGrid
+import com.kelotra.app.presentation.component.KelotraDialog
+import com.kelotra.app.presentation.component.KelotraDialogType
 import com.kelotra.app.presentation.component.LabelChip
 import com.kelotra.app.presentation.component.PageHeader
 import com.kelotra.app.presentation.component.SectionCard
@@ -78,6 +80,8 @@ fun MemberAssetExplorerScreen(
     repository: InMemoryInventoryRepository,
     dataVersion: Int,
     onDataChanged: () -> Unit,
+    onNavigateToLoans: () -> Unit,
+    onNavigateHome: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(20.dp),
 ) {
@@ -89,6 +93,68 @@ fun MemberAssetExplorerScreen(
     var detailAsset by remember { mutableStateOf<Asset?>(null) }
     var requestAsset by remember { mutableStateOf<Asset?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var feedbackDialog by remember { mutableStateOf<WorkflowDialogState?>(null) }
+
+    fun showDuplicateBorrowingDialog() {
+        feedbackDialog = WorkflowDialogState(
+            title = "Peminjaman Sudah Ada",
+            message = "Kamu sudah memiliki pengajuan atau peminjaman aktif untuk aset ini. Selesaikan proses sebelumnya sebelum mengajukan lagi.",
+            type = KelotraDialogType.WARNING,
+            primaryButtonText = "Mengerti",
+            secondaryButtonText = "Lihat Peminjaman Saya",
+            onPrimaryClick = { feedbackDialog = null },
+            onSecondaryClick = {
+                feedbackDialog = null
+                onNavigateToLoans()
+            },
+        )
+    }
+
+    fun showUnavailableAssetDialog() {
+        feedbackDialog = WorkflowDialogState(
+            title = "Aset Tidak Tersedia",
+            message = "Stok aset ini sedang kosong atau belum tersedia untuk dipinjam.",
+            type = KelotraDialogType.WARNING,
+            primaryButtonText = "Mengerti",
+            onPrimaryClick = { feedbackDialog = null },
+        )
+    }
+
+    fun startBorrowing(asset: Asset) {
+        errorMessage = null
+        when {
+            asset.availableQuantity <= 0 -> showUnavailableAssetDialog()
+            repository.findActiveBorrowingForAsset(currentUser.id, asset.id) != null -> showDuplicateBorrowingDialog()
+            else -> requestAsset = asset
+        }
+    }
+
+    fun showBorrowingValidationDialog(errors: Map<String, String>) {
+        val dialog = when {
+            errors[BorrowingFormValidator.FIELD_QUANTITY]?.contains("melebihi", ignoreCase = true) == true -> WorkflowDialogState(
+                title = "Stok Tidak Cukup",
+                message = "Jumlah yang kamu ajukan melebihi stok yang tersedia. Silakan kurangi jumlah peminjaman.",
+                type = KelotraDialogType.WARNING,
+                primaryButtonText = "Mengerti",
+                onPrimaryClick = { feedbackDialog = null },
+            )
+            errors[BorrowingFormValidator.FIELD_DUE_DATE]?.contains("sebelum", ignoreCase = true) == true -> WorkflowDialogState(
+                title = "Tanggal Tidak Valid",
+                message = "Tanggal pengembalian harus setelah tanggal peminjaman.",
+                type = KelotraDialogType.WARNING,
+                primaryButtonText = "Mengerti",
+                onPrimaryClick = { feedbackDialog = null },
+            )
+            else -> WorkflowDialogState(
+                title = "Data Belum Lengkap",
+                message = "Lengkapi semua data yang wajib diisi sebelum mengirim pengajuan.",
+                type = KelotraDialogType.INFO,
+                primaryButtonText = "Lengkapi Data",
+                onPrimaryClick = { feedbackDialog = null },
+            )
+        }
+        feedbackDialog = dialog
+    }
 
     val filteredAssets = assets.filter { asset ->
         val query = searchQuery.trim()
@@ -140,7 +206,7 @@ fun MemberAssetExplorerScreen(
                 MemberAssetCard(
                     asset = asset,
                     onDetail = { detailAsset = asset },
-                    onBorrow = { requestAsset = asset },
+                    onBorrow = { startBorrowing(asset) },
                 )
             }
         }
@@ -152,7 +218,7 @@ fun MemberAssetExplorerScreen(
             onDismiss = { detailAsset = null },
             onBorrow = {
                 detailAsset = null
-                requestAsset = asset
+                startBorrowing(asset)
             },
         )
     }
@@ -162,18 +228,59 @@ fun MemberAssetExplorerScreen(
             currentUser = currentUser,
             asset = asset,
             onDismiss = { requestAsset = null },
+            onValidationError = { errors ->
+                showBorrowingValidationDialog(errors)
+            },
             onSubmit = { form ->
                 when (val result = repository.requestBorrowing(form)) {
                     is RepositoryResult.Success -> {
                         errorMessage = null
                         requestAsset = null
                         onDataChanged()
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Pengajuan Berhasil",
+                            message = "Pengajuan peminjaman berhasil dikirim. Admin akan meninjau permintaan kamu.",
+                            type = KelotraDialogType.SUCCESS,
+                            primaryButtonText = "Lihat Peminjaman Saya",
+                            secondaryButtonText = "Kembali ke Beranda",
+                            onPrimaryClick = {
+                                feedbackDialog = null
+                                onNavigateToLoans()
+                            },
+                            onSecondaryClick = {
+                                feedbackDialog = null
+                                onNavigateHome()
+                            },
+                            onDismissClick = { feedbackDialog = null },
+                        )
                     }
-                    is RepositoryResult.Error -> errorMessage = result.message
+                    is RepositoryResult.Error -> {
+                        errorMessage = null
+                        requestAsset = null
+                        if (result.message.contains("aktif", ignoreCase = true)) {
+                            showDuplicateBorrowingDialog()
+                        } else {
+                            feedbackDialog = WorkflowDialogState(
+                                title = "Pengajuan Gagal",
+                                message = "Terjadi kesalahan saat mengirim pengajuan. Silakan coba lagi.",
+                                type = KelotraDialogType.ERROR,
+                                primaryButtonText = "Coba Lagi",
+                                secondaryButtonText = "Batal",
+                                onPrimaryClick = {
+                                    feedbackDialog = null
+                                    requestAsset = asset
+                                },
+                                onSecondaryClick = { feedbackDialog = null },
+                                onDismissClick = { feedbackDialog = null },
+                            )
+                        }
+                    }
                 }
             },
         )
     }
+
+    FeedbackDialogHost(dialog = feedbackDialog)
 }
 
 @Composable
@@ -190,6 +297,27 @@ fun MemberBorrowingsScreen(
     var detailBorrowing by remember { mutableStateOf<Borrowing?>(null) }
     var returnBorrowing by remember { mutableStateOf<Borrowing?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var feedbackDialog by remember { mutableStateOf<WorkflowDialogState?>(null) }
+
+    fun showReturnValidationDialog(errors: Map<String, String>) {
+        feedbackDialog = if (errors[ReturnFormValidator.FIELD_QUANTITY]?.contains("melebihi", ignoreCase = true) == true) {
+            WorkflowDialogState(
+                title = "Jumlah Tidak Valid",
+                message = "Jumlah barang yang dikembalikan tidak boleh melebihi jumlah yang dipinjam.",
+                type = KelotraDialogType.WARNING,
+                primaryButtonText = "Mengerti",
+                onPrimaryClick = { feedbackDialog = null },
+            )
+        } else {
+            WorkflowDialogState(
+                title = "Data Belum Lengkap",
+                message = "Lengkapi semua data yang wajib diisi sebelum mengirim pengajuan.",
+                type = KelotraDialogType.INFO,
+                primaryButtonText = "Lengkapi Data",
+                onPrimaryClick = { feedbackDialog = null },
+            )
+        }
+    }
 
     val filteredBorrowings = borrowings.filter { borrowing ->
         when (selectedTab) {
@@ -273,18 +401,50 @@ fun MemberBorrowingsScreen(
         ReturnRequestDialog(
             borrowing = borrowing,
             onDismiss = { returnBorrowing = null },
+            onValidationError = { errors ->
+                showReturnValidationDialog(errors)
+            },
             onSubmit = { form ->
                 when (val result = repository.requestReturn(borrowing.id, form)) {
                     is RepositoryResult.Success -> {
                         errorMessage = null
                         returnBorrowing = null
                         onDataChanged()
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Pengembalian Diajukan",
+                            message = "Pengajuan pengembalian berhasil dikirim. Admin akan memverifikasi kondisi dan jumlah aset.",
+                            type = KelotraDialogType.SUCCESS,
+                            primaryButtonText = "Lihat Peminjaman Saya",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
                     }
-                    is RepositoryResult.Error -> errorMessage = result.message
+                    is RepositoryResult.Error -> {
+                        errorMessage = null
+                        returnBorrowing = null
+                        feedbackDialog = if (result.message.contains("menunggu verifikasi", ignoreCase = true)) {
+                            WorkflowDialogState(
+                                title = "Pengembalian Sudah Diajukan",
+                                message = "Kamu sudah mengajukan pengembalian untuk peminjaman ini. Tunggu admin memverifikasi pengembalian tersebut.",
+                                type = KelotraDialogType.WARNING,
+                                primaryButtonText = "Mengerti",
+                                onPrimaryClick = { feedbackDialog = null },
+                            )
+                        } else {
+                            WorkflowDialogState(
+                                title = "Pengembalian Gagal",
+                                message = "Terjadi kesalahan saat mengirim pengembalian. Silakan coba lagi.",
+                                type = KelotraDialogType.ERROR,
+                                primaryButtonText = "Mengerti",
+                                onPrimaryClick = { feedbackDialog = null },
+                            )
+                        }
+                    }
                 }
             },
         )
     }
+
+    FeedbackDialogHost(dialog = feedbackDialog)
 }
 
 @Composable
@@ -344,8 +504,10 @@ fun AdminBorrowingsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(AdminBorrowingFilter.ALL) }
     var detailBorrowing by remember { mutableStateOf<Borrowing?>(null) }
+    var approvalBorrowing by remember { mutableStateOf<Borrowing?>(null) }
     var rejectionBorrowing by remember { mutableStateOf<Borrowing?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var feedbackDialog by remember { mutableStateOf<WorkflowDialogState?>(null) }
 
     val filteredBorrowings = borrowings.filter { borrowing ->
         val query = searchQuery.trim()
@@ -415,15 +577,7 @@ fun AdminBorrowingsScreen(
                     borrowing = borrowing,
                     onDetail = { detailBorrowing = borrowing },
                     primaryAction = if (borrowing.requestStatus == BorrowRequestStatus.PENDING) "Setujui" else null,
-                    onPrimaryAction = {
-                        when (val result = repository.approveBorrowing(borrowing.id)) {
-                            is RepositoryResult.Success -> {
-                                errorMessage = null
-                                onDataChanged()
-                            }
-                            is RepositoryResult.Error -> errorMessage = result.message
-                        }
-                    },
+                    onPrimaryAction = { approvalBorrowing = borrowing },
                     secondaryAction = if (borrowing.requestStatus == BorrowRequestStatus.PENDING) "Tolak" else null,
                     onSecondaryAction = { rejectionBorrowing = borrowing },
                 )
@@ -439,6 +593,44 @@ fun AdminBorrowingsScreen(
         )
     }
 
+    approvalBorrowing?.let { borrowing ->
+        KelotraDialog(
+            title = "Setujui Peminjaman?",
+            message = "Stok aset akan dikurangi sesuai jumlah peminjaman yang disetujui.",
+            type = KelotraDialogType.CONFIRMATION,
+            primaryButtonText = "Setujui",
+            secondaryButtonText = "Batal",
+            onPrimaryClick = {
+                approvalBorrowing = null
+                when (val result = repository.approveBorrowing(borrowing.id)) {
+                    is RepositoryResult.Success -> {
+                        errorMessage = null
+                        onDataChanged()
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Peminjaman Disetujui",
+                            message = "Pengajuan berhasil disetujui dan stok aset telah diperbarui.",
+                            type = KelotraDialogType.SUCCESS,
+                            primaryButtonText = "Mengerti",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
+                    }
+                    is RepositoryResult.Error -> {
+                        errorMessage = null
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Pengajuan Gagal",
+                            message = result.message,
+                            type = KelotraDialogType.ERROR,
+                            primaryButtonText = "Mengerti",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
+                    }
+                }
+            },
+            onSecondaryClick = { approvalBorrowing = null },
+            onDismiss = { approvalBorrowing = null },
+        )
+    }
+
     rejectionBorrowing?.let { borrowing ->
         RejectionDialog(
             borrowing = borrowing,
@@ -449,12 +641,30 @@ fun AdminBorrowingsScreen(
                         errorMessage = null
                         rejectionBorrowing = null
                         onDataChanged()
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Pengajuan Ditolak",
+                            message = "Pengajuan peminjaman berhasil ditolak dan anggota akan menerima notifikasi.",
+                            type = KelotraDialogType.SUCCESS,
+                            primaryButtonText = "Mengerti",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
                     }
-                    is RepositoryResult.Error -> errorMessage = result.message
+                    is RepositoryResult.Error -> {
+                        errorMessage = null
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Pengajuan Gagal",
+                            message = result.message,
+                            type = KelotraDialogType.ERROR,
+                            primaryButtonText = "Mengerti",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
+                    }
                 }
             },
         )
     }
+
+    FeedbackDialogHost(dialog = feedbackDialog)
 }
 
 @Composable
@@ -469,7 +679,9 @@ fun AdminReturnsScreen(
         repository.getBorrowings().filter { it.borrowingStatus == BorrowingStatus.RETURN_REQUESTED }
     }
     var verifyBorrowing by remember { mutableStateOf<Borrowing?>(null) }
+    var pendingVerification by remember { mutableStateOf<PendingReturnVerification?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var feedbackDialog by remember { mutableStateOf<WorkflowDialogState?>(null) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -511,17 +723,51 @@ fun AdminReturnsScreen(
             borrowing = borrowing,
             onDismiss = { verifyBorrowing = null },
             onSubmit = { form ->
-                when (val result = repository.verifyReturn(borrowing.id, form)) {
-                    is RepositoryResult.Success -> {
-                        errorMessage = null
-                        verifyBorrowing = null
-                        onDataChanged()
-                    }
-                    is RepositoryResult.Error -> errorMessage = result.message
-                }
+                verifyBorrowing = null
+                pendingVerification = PendingReturnVerification(borrowing, form)
             },
         )
     }
+
+    pendingVerification?.let { pending ->
+        KelotraDialog(
+            title = "Konfirmasi Pengembalian?",
+            message = "Data stok dan kondisi aset akan diperbarui setelah pengembalian dikonfirmasi.",
+            type = KelotraDialogType.CONFIRMATION,
+            primaryButtonText = "Konfirmasi",
+            secondaryButtonText = "Batal",
+            onPrimaryClick = {
+                pendingVerification = null
+                when (val result = repository.verifyReturn(pending.borrowing.id, pending.form)) {
+                    is RepositoryResult.Success -> {
+                        errorMessage = null
+                        onDataChanged()
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Pengembalian Dikonfirmasi",
+                            message = "Pengembalian berhasil diverifikasi dan stok aset telah diperbarui.",
+                            type = KelotraDialogType.SUCCESS,
+                            primaryButtonText = "Mengerti",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
+                    }
+                    is RepositoryResult.Error -> {
+                        errorMessage = null
+                        feedbackDialog = WorkflowDialogState(
+                            title = "Pengembalian Gagal",
+                            message = result.message,
+                            type = KelotraDialogType.ERROR,
+                            primaryButtonText = "Mengerti",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
+                    }
+                }
+            },
+            onSecondaryClick = { pendingVerification = null },
+            onDismiss = { pendingVerification = null },
+        )
+    }
+
+    FeedbackDialogHost(dialog = feedbackDialog)
 }
 
 @Composable
@@ -747,6 +993,7 @@ private fun BorrowingRequestDialog(
     currentUser: CurrentUser,
     asset: Asset,
     onDismiss: () -> Unit,
+    onValidationError: (Map<String, String>) -> Unit,
     onSubmit: (BorrowingRequestFormData) -> Unit,
 ) {
     var borrowerName by remember(asset) { mutableStateOf(currentUser.name) }
@@ -849,6 +1096,7 @@ private fun BorrowingRequestDialog(
                         onSubmit(form)
                     } else {
                         errors = validation.errors
+                        onValidationError(validation.errors)
                     }
                 },
                 shape = RoundedCornerShape(8.dp),
@@ -868,6 +1116,7 @@ private fun BorrowingRequestDialog(
 private fun ReturnRequestDialog(
     borrowing: Borrowing,
     onDismiss: () -> Unit,
+    onValidationError: (Map<String, String>) -> Unit,
     onSubmit: (ReturnRequestFormData) -> Unit,
 ) {
     var returnDate by remember(borrowing) { mutableStateOf("2026-07-08") }
@@ -938,6 +1187,7 @@ private fun ReturnRequestDialog(
                         onSubmit(form)
                     } else {
                         errors = validation.errors
+                        onValidationError(validation.errors)
                     }
                 },
                 shape = RoundedCornerShape(8.dp),
@@ -1150,10 +1400,11 @@ private fun RejectionDialog(
     onSubmit: (String) -> Unit,
 ) {
     var reason by remember(borrowing) { mutableStateOf("") }
+    var errorMessage by remember(borrowing) { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tolak Pengajuan") },
+        title = { Text("Tolak Pengajuan?") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1171,14 +1422,21 @@ private fun RejectionDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                 )
+                FieldError(errorMessage)
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSubmit(reason) },
+                onClick = {
+                    if (reason.isBlank()) {
+                        errorMessage = "Alasan penolakan wajib diisi."
+                    } else {
+                        onSubmit(reason)
+                    }
+                },
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("Tolak")
+                Text("Tolak Pengajuan")
             }
         },
         dismissButton = {
@@ -1312,6 +1570,38 @@ private fun FieldError(message: String?) {
         )
     }
 }
+
+@Composable
+private fun FeedbackDialogHost(dialog: WorkflowDialogState?) {
+    dialog?.let { state ->
+        KelotraDialog(
+            title = state.title,
+            message = state.message,
+            type = state.type,
+            primaryButtonText = state.primaryButtonText,
+            secondaryButtonText = state.secondaryButtonText,
+            onPrimaryClick = state.onPrimaryClick,
+            onSecondaryClick = state.onSecondaryClick,
+            onDismiss = state.onDismissClick,
+        )
+    }
+}
+
+private data class WorkflowDialogState(
+    val title: String,
+    val message: String,
+    val type: KelotraDialogType,
+    val primaryButtonText: String,
+    val secondaryButtonText: String? = null,
+    val onPrimaryClick: () -> Unit,
+    val onSecondaryClick: (() -> Unit)? = null,
+    val onDismissClick: () -> Unit = onPrimaryClick,
+)
+
+private data class PendingReturnVerification(
+    val borrowing: Borrowing,
+    val form: ReturnVerificationFormData,
+)
 
 private fun Borrowing.canRequestReturn(): Boolean =
     requestStatus == BorrowRequestStatus.APPROVED &&

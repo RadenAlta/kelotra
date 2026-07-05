@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,11 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.kelotra.app.core.KelotraLayoutMode
 import com.kelotra.app.core.kelotraLayoutMode
+import com.kelotra.app.data.DummyKelotraData
+import com.kelotra.app.data.KelotraAppContainer
 import com.kelotra.app.data.InMemoryInventoryRepository
 import com.kelotra.app.domain.model.CurrentUser
 import com.kelotra.app.domain.model.Asset
 import com.kelotra.app.domain.model.Category
 import com.kelotra.app.navigation.KelotraDestination
+import com.kelotra.app.presentation.component.KelotraDialog
+import com.kelotra.app.presentation.component.KelotraDialogType
 import com.kelotra.app.presentation.component.KelotraBottomNavigation
 import com.kelotra.app.presentation.component.KelotraSidebar
 import com.kelotra.app.presentation.screen.AdminActivityHistoryScreen
@@ -45,16 +50,21 @@ import com.kelotra.app.presentation.theme.KelotraTheme
 @Composable
 fun KelotraApp() {
     KelotraTheme {
-        val repository = remember { InMemoryInventoryRepository() }
-        var dataVersion by remember { mutableStateOf(0) }
-        var currentUser by remember { mutableStateOf<CurrentUser?>(null) }
+        val repository = remember { KelotraAppContainer.repository }
+        val repositoryState by repository.state.collectAsState()
+        val restoredUser = remember {
+            repository.getCurrentUserRole()?.let(DummyKelotraData::userForRole)
+        }
+        var currentUser by remember { mutableStateOf(restoredUser) }
         var selectedDestination by remember { mutableStateOf<KelotraDestination?>(null) }
+        var showLogoutDialog by remember { mutableStateOf(false) }
 
         val user = currentUser
         if (user == null) {
             RoleSelectorScreen(
                 onUserSelected = { selectedUser ->
                     currentUser = selectedUser
+                    repository.setCurrentUserRole(selectedUser.role)
                     selectedDestination = KelotraDestination.startDestination(selectedUser.role)
                 },
             )
@@ -65,12 +75,22 @@ fun KelotraApp() {
         val activeDestination = selectedDestination
             ?.takeIf { it.role == user.role }
             ?: KelotraDestination.startDestination(user.role)
-        val assets = remember(dataVersion) { repository.getAssets() }
-        val categories = remember(dataVersion) { repository.getCategories() }
-        val onRepositoryChanged = { dataVersion += 1 }
-        val switchAccount = {
+        val dataVersion = repositoryState.version
+        val assets = repositoryState.assets
+        val categories = repositoryState.categories
+        val onRepositoryChanged = {}
+        val requestLogout = {
+            showLogoutDialog = true
+        }
+        val confirmLogout = {
             currentUser = null
             selectedDestination = null
+            repository.setCurrentUserRole(null)
+            showLogoutDialog = false
+        }
+        val resetDemoData = {
+            repository.resetDemoData()
+            selectedDestination = KelotraDestination.startDestination(user.role)
         }
 
         BoxWithConstraints(
@@ -89,7 +109,8 @@ fun KelotraApp() {
                     categories = categories,
                     onDestinationSelected = { selectedDestination = it },
                     onRepositoryChanged = onRepositoryChanged,
-                    onSwitchAccount = switchAccount,
+                    onLogout = requestLogout,
+                    onResetDemoData = resetDemoData,
                 )
 
                 KelotraLayoutMode.EXPANDED -> ExpandedShell(
@@ -102,9 +123,23 @@ fun KelotraApp() {
                     categories = categories,
                     onDestinationSelected = { selectedDestination = it },
                     onRepositoryChanged = onRepositoryChanged,
-                    onSwitchAccount = switchAccount,
+                    onLogout = requestLogout,
+                    onResetDemoData = resetDemoData,
                 )
             }
+        }
+
+        if (showLogoutDialog) {
+            KelotraDialog(
+                title = "Keluar dari Kelotra?",
+                message = "Kamu perlu masuk kembali untuk mengakses akun ini.",
+                type = KelotraDialogType.CONFIRMATION,
+                primaryButtonText = "Keluar",
+                secondaryButtonText = "Batal",
+                onPrimaryClick = confirmLogout,
+                onSecondaryClick = { showLogoutDialog = false },
+                onDismiss = { showLogoutDialog = false },
+            )
         }
     }
 }
@@ -120,7 +155,8 @@ private fun MobileShell(
     categories: List<Category>,
     onDestinationSelected: (KelotraDestination) -> Unit,
     onRepositoryChanged: () -> Unit,
-    onSwitchAccount: () -> Unit,
+    onLogout: () -> Unit,
+    onResetDemoData: () -> Unit,
 ) {
     Scaffold(
         containerColor = KelotraSurface,
@@ -145,12 +181,14 @@ private fun MobileShell(
                 assets = assets,
                 categories = categories,
                 onRepositoryChanged = onRepositoryChanged,
-                onSwitchAccount = onSwitchAccount,
+                onLogout = onLogout,
+                onResetDemoData = onResetDemoData,
+                onNavigateToDestination = onDestinationSelected,
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = 18.dp,
                     end = 16.dp,
-                    bottom = 22.dp,
+                    bottom = 40.dp,
                 ),
             )
         }
@@ -168,7 +206,8 @@ private fun ExpandedShell(
     categories: List<Category>,
     onDestinationSelected: (KelotraDestination) -> Unit,
     onRepositoryChanged: () -> Unit,
-    onSwitchAccount: () -> Unit,
+    onLogout: () -> Unit,
+    onResetDemoData: () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         KelotraSidebar(
@@ -176,7 +215,7 @@ private fun ExpandedShell(
             destinations = destinations,
             currentUser = currentUser,
             onDestinationSelected = onDestinationSelected,
-            onSwitchAccount = onSwitchAccount,
+            onLogout = onLogout,
         )
         Box(
             modifier = Modifier
@@ -191,7 +230,9 @@ private fun ExpandedShell(
                 assets = assets,
                 categories = categories,
                 onRepositoryChanged = onRepositoryChanged,
-                onSwitchAccount = onSwitchAccount,
+                onLogout = onLogout,
+                onResetDemoData = onResetDemoData,
+                onNavigateToDestination = onDestinationSelected,
                 contentPadding = PaddingValues(
                     start = 28.dp,
                     top = 28.dp,
@@ -212,7 +253,9 @@ private fun DestinationContent(
     assets: List<Asset>,
     categories: List<Category>,
     onRepositoryChanged: () -> Unit,
-    onSwitchAccount: () -> Unit,
+    onLogout: () -> Unit,
+    onResetDemoData: () -> Unit,
+    onNavigateToDestination: (KelotraDestination) -> Unit,
     contentPadding: PaddingValues,
 ) {
     when (destination) {
@@ -274,12 +317,15 @@ private fun DestinationContent(
         )
         KelotraDestination.ADMIN_SETTINGS -> SettingsScreen(
             currentUser = currentUser,
-            onSwitchAccount = onSwitchAccount,
+            onSwitchAccount = onLogout,
+            onResetDemoData = onResetDemoData,
             contentPadding = contentPadding,
         )
         KelotraDestination.MEMBER_HOME -> MemberHomeScreen(
             currentUser = currentUser,
             assets = assets,
+            borrowings = repository.getBorrowingsForUser(currentUser.id),
+            notificationCount = repository.getNotificationsForUser(currentUser.id).size,
             contentPadding = contentPadding,
         )
         KelotraDestination.MEMBER_ASSETS -> MemberAssetExplorerScreen(
@@ -287,6 +333,12 @@ private fun DestinationContent(
             repository = repository,
             dataVersion = dataVersion,
             onDataChanged = onRepositoryChanged,
+            onNavigateToLoans = {
+                onNavigateToDestination(KelotraDestination.MEMBER_LOANS)
+            },
+            onNavigateHome = {
+                onNavigateToDestination(KelotraDestination.MEMBER_HOME)
+            },
             contentPadding = contentPadding,
         )
         KelotraDestination.MEMBER_LOANS -> MemberBorrowingsScreen(
@@ -304,7 +356,7 @@ private fun DestinationContent(
         )
         KelotraDestination.MEMBER_PROFILE -> MemberProfileScreen(
             currentUser = currentUser,
-            onSwitchAccount = onSwitchAccount,
+            onSwitchAccount = onLogout,
             contentPadding = contentPadding,
         )
     }

@@ -53,6 +53,8 @@ import com.kelotra.app.domain.validation.CategoryFormData
 import com.kelotra.app.domain.validation.CategoryFormValidator
 import com.kelotra.app.presentation.component.AssetConditionChip
 import com.kelotra.app.presentation.component.InfoGrid
+import com.kelotra.app.presentation.component.KelotraDialog
+import com.kelotra.app.presentation.component.KelotraDialogType
 import com.kelotra.app.presentation.component.LabelChip
 import com.kelotra.app.presentation.component.PageHeader
 import com.kelotra.app.presentation.component.SectionCard
@@ -86,6 +88,7 @@ fun AssetsScreen(
     var formMode by remember { mutableStateOf<AssetFormMode?>(null) }
     var detailAsset by remember { mutableStateOf<Asset?>(null) }
     var assetToDelete by remember { mutableStateOf<Asset?>(null) }
+    var feedbackDialog by remember { mutableStateOf<CrudDialogState?>(null) }
 
     val filteredAssets = assets.filter { asset ->
         val query = searchQuery.trim()
@@ -154,7 +157,19 @@ fun AssetsScreen(
                     assets = filteredAssets,
                     onDetail = { detailAsset = it },
                     onEdit = { formMode = AssetFormMode.Edit(it) },
-                    onDelete = { assetToDelete = it },
+                    onDelete = { asset ->
+                        if (repository.hasActiveBorrowingsForAsset(asset.id)) {
+                            feedbackDialog = CrudDialogState(
+                                title = "Aset Tidak Bisa Dihapus",
+                                message = "Aset ini masih memiliki peminjaman aktif. Selesaikan peminjaman terlebih dahulu sebelum menghapus aset.",
+                                type = KelotraDialogType.ERROR,
+                                primaryButtonText = "Mengerti",
+                                onPrimaryClick = { feedbackDialog = null },
+                            )
+                        } else {
+                            assetToDelete = asset
+                        }
+                    },
                 )
             }
         }
@@ -198,8 +213,8 @@ fun AssetsScreen(
 
     assetToDelete?.let { asset ->
         ConfirmDeleteDialog(
-            title = "Hapus aset?",
-            message = "Aset ${asset.name} akan dihapus dari repository lokal.",
+            title = "Hapus Aset?",
+            message = "Data aset akan dihapus dari daftar inventaris. Tindakan ini tidak dapat dibatalkan.",
             onDismiss = { assetToDelete = null },
             onConfirm = {
                 when (val result = repository.deleteAsset(asset.id)) {
@@ -208,9 +223,38 @@ fun AssetsScreen(
                         assetToDelete = null
                         onDataChanged()
                     }
-                    is RepositoryResult.Error -> errorMessage = result.message
+                    is RepositoryResult.Error -> {
+                        errorMessage = null
+                        assetToDelete = null
+                        feedbackDialog = CrudDialogState(
+                            title = if (result.message.contains("aktif", ignoreCase = true)) {
+                                "Aset Tidak Bisa Dihapus"
+                            } else {
+                                "Aset Gagal Dihapus"
+                            },
+                            message = if (result.message.contains("aktif", ignoreCase = true)) {
+                                "Aset ini masih memiliki peminjaman aktif. Selesaikan peminjaman terlebih dahulu sebelum menghapus aset."
+                            } else {
+                                result.message
+                            },
+                            type = KelotraDialogType.ERROR,
+                            primaryButtonText = "Mengerti",
+                            onPrimaryClick = { feedbackDialog = null },
+                        )
+                    }
                 }
             },
+        )
+    }
+
+    feedbackDialog?.let { dialog ->
+        KelotraDialog(
+            title = dialog.title,
+            message = dialog.message,
+            type = dialog.type,
+            primaryButtonText = dialog.primaryButtonText,
+            onPrimaryClick = dialog.onPrimaryClick,
+            onDismiss = dialog.onPrimaryClick,
         )
     }
 }
@@ -901,7 +945,10 @@ private fun AssetDetailDialog(
         onDismissRequest = onDismiss,
         title = { Text("Detail aset") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 Text(
                     text = asset.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -943,23 +990,15 @@ private fun ConfirmDeleteDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                shape = RoundedCornerShape(8.dp),
-            ) {
-                Text("Hapus")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Batal")
-            }
-        },
+    KelotraDialog(
+        title = title,
+        message = message,
+        type = KelotraDialogType.CONFIRMATION,
+        primaryButtonText = "Hapus",
+        secondaryButtonText = "Batal",
+        onPrimaryClick = onConfirm,
+        onSecondaryClick = onDismiss,
+        onDismiss = onDismiss,
     )
 }
 
@@ -1083,6 +1122,14 @@ private enum class AvailabilityFilter(val label: String) {
     AVAILABLE("Tersedia"),
     UNAVAILABLE("Tidak tersedia"),
 }
+
+private data class CrudDialogState(
+    val title: String,
+    val message: String,
+    val type: KelotraDialogType,
+    val primaryButtonText: String,
+    val onPrimaryClick: () -> Unit,
+)
 
 private data class AssetFormUiState(
     val name: String,

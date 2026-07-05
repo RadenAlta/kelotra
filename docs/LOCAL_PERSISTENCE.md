@@ -1,0 +1,54 @@
+# Local Persistence Kelotra
+
+Dokumen ini menjelaskan strategi penyimpanan lokal Kelotra pada tahap demo.
+
+## 1. Shared In-Memory State
+
+Selama aplikasi berjalan, seluruh screen Admin dan Anggota memakai satu instance `InMemoryInventoryRepository` dari app container.
+
+Repository mengekspos state melalui `StateFlow`, sehingga perubahan data aset, kategori, peminjaman, pengembalian, notifikasi turunan, dan riwayat aktivitas dapat langsung dibaca oleh UI yang sedang aktif.
+
+Contoh efeknya:
+
+- Anggota mengajukan peminjaman, data langsung muncul di halaman Peminjaman Admin.
+- Admin menyetujui peminjaman, status anggota dan stok tersedia langsung berubah.
+- Anggota mengajukan pengembalian, halaman Pengembalian Admin langsung mendapat data baru.
+- Admin memverifikasi pengembalian, status dan stok diperbarui dari sumber state yang sama.
+
+State in-memory hanya hidup selama proses aplikasi aktif. Tanpa persistence, refresh browser atau restart aplikasi akan kembali ke dummy data awal.
+
+## 2. Local Persistence Browser
+
+Untuk kebutuhan demo Web, Kelotra menyimpan snapshot repository ke browser `localStorage`.
+
+Data yang disimpan:
+
+- assets
+- categories
+- borrowings, termasuk pengajuan pengembalian dengan status `RETURN_REQUESTED`
+- activity logs
+- current demo user role
+
+Notifikasi anggota saat ini bersifat turunan dari data `borrowings`, sehingga akan muncul kembali setelah data peminjaman dimuat dari `localStorage`.
+
+Tombol **Reset Data Demo** di Pengaturan Admin akan menghapus data lokal dan memuat dummy data awal.
+
+Keterbatasan `localStorage`:
+
+- Hanya tersedia pada browser dan perangkat yang sama.
+- Tidak menyinkronkan data antara Android, Web, iOS, Desktop, atau perangkat berbeda.
+- Tidak cocok untuk produksi karena tidak memiliki kontrol akses, audit server, backup terpusat, atau sinkronisasi multi-user.
+
+## 3. Sinkronisasi Sungguhan Melalui Backend
+
+Untuk production, Kelotra tetap membutuhkan backend sebagai sumber data utama.
+
+Backend nantinya bertanggung jawab untuk:
+
+- menyimpan data aset, kategori, peminjaman, pengembalian, notifikasi, dan riwayat secara terpusat;
+- menyinkronkan perubahan antar perangkat dan platform;
+- menerapkan autentikasi, otorisasi role, dan audit trail;
+- mencegah konflik data saat beberapa admin atau anggota bekerja bersamaan;
+- menyediakan backup, migrasi data, dan integrasi laporan.
+
+Interface persistence lokal dibuat sederhana agar nanti dapat diganti atau dilapisi repository API tanpa mengunci arsitektur ke `localStorage`.

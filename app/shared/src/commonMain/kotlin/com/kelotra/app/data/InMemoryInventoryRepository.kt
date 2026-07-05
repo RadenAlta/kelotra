@@ -12,12 +12,17 @@ import com.kelotra.app.domain.model.InventoryActivity
 import com.kelotra.app.domain.model.MemberNotification
 import com.kelotra.app.domain.model.ReturnRequestFormData
 import com.kelotra.app.domain.model.ReturnVerificationFormData
+import com.kelotra.app.domain.model.UserRole
 import com.kelotra.app.domain.validation.AssetFormData
 import com.kelotra.app.domain.validation.AssetFormValidator
 import com.kelotra.app.domain.validation.BorrowingFormValidator
 import com.kelotra.app.domain.validation.CategoryFormData
 import com.kelotra.app.domain.validation.CategoryFormValidator
 import com.kelotra.app.domain.validation.ReturnFormValidator
+import com.kelotra.app.data.persistence.KelotraPersistence
+import com.kelotra.app.data.persistence.NoOpKelotraPersistence
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 sealed class RepositoryResult<out T> {
     data class Success<T>(val data: T) : RepositoryResult<T>()
@@ -30,19 +35,48 @@ class InMemoryInventoryRepository(
     initialBorrowings: List<Borrowing> = defaultBorrowings,
     initialActivities: List<InventoryActivity> = defaultActivities,
     private val now: () -> String = { "2026-07-05" },
+    private val persistence: KelotraPersistence = NoOpKelotraPersistence,
+    loadPersistedState: Boolean = true,
 ) {
-    private val assets = initialAssets.toMutableList()
-    private val categories = initialCategories.toMutableList()
-    private val borrowings = initialBorrowings.toMutableList()
-    private val activities = initialActivities.toMutableList()
-    private var nextAssetIndex = initialAssets.size + 1
-    private var nextCategoryIndex = initialCategories.size + 1
-    private var nextBorrowingIndex = initialBorrowings.size + 1
-    private var nextActivityIndex = initialActivities.size + 1
+    private val restoredState = if (loadPersistedState) persistence.load() else null
+    private val assets = (restoredState?.assets ?: initialAssets).toMutableList()
+    private val categories = (restoredState?.categories ?: initialCategories).toMutableList()
+    private val borrowings = (restoredState?.borrowings ?: initialBorrowings).toMutableList()
+    private val activities = (restoredState?.activities ?: initialActivities).toMutableList()
+    private var currentUserRole = restoredState?.currentUserRole
+    private var stateVersion = 0
+    private var nextAssetIndex = 1
+    private var nextCategoryIndex = 1
+    private var nextBorrowingIndex = 1
+    private var nextActivityIndex = 1
+    private val _state = MutableStateFlow(currentState())
+    val state: StateFlow<KelotraRepositoryState> = _state
+
+    init {
+        resetIndexes()
+    }
 
     fun getAssets(): List<Asset> = assets.toList()
 
     fun getCategories(): List<Category> = categories.toList()
+
+    fun getCurrentUserRole(): UserRole? = currentUserRole
+
+    fun setCurrentUserRole(role: UserRole?) {
+        currentUserRole = role
+        publishState()
+    }
+
+    fun resetDemoData() {
+        assets.resetWith(defaultAssets)
+        categories.resetWith(defaultCategories)
+        borrowings.resetWith(defaultBorrowings)
+        activities.resetWith(defaultActivities)
+        currentUserRole = null
+        resetIndexes()
+        persistence.clear()
+        publishState(persist = false)
+    }
 
     fun findAssetById(id: String): Asset? =
         assets.firstOrNull { it.id == id }
@@ -66,6 +100,14 @@ class InMemoryInventoryRepository(
         return userBorrowings.flatMap { borrowing ->
             buildList {
                 when (borrowing.requestStatus) {
+                    BorrowRequestStatus.PENDING -> add(
+                        MemberNotification(
+                            id = "notif-pending-${borrowing.id}",
+                            title = "Pengajuan dikirim",
+                            description = "Pengajuan ${borrowing.assetName} untuk ${borrowing.eventName} menunggu persetujuan admin.",
+                            timestamp = borrowing.borrowDate,
+                        ),
+                    )
                     BorrowRequestStatus.APPROVED -> add(
                         MemberNotification(
                             id = "notif-approved-${borrowing.id}",
@@ -82,7 +124,6 @@ class InMemoryInventoryRepository(
                             timestamp = borrowing.borrowDate,
                         ),
                     )
-                    BorrowRequestStatus.PENDING -> Unit
                 }
 
                 if (
@@ -158,6 +199,7 @@ class InMemoryInventoryRepository(
             description = "${asset.name} (${asset.assetCode}) ditambahkan ke Data Aset.",
             type = ActivityType.ASSET_CREATED,
         )
+        publishState()
         return RepositoryResult.Success(asset)
     }
 
@@ -197,6 +239,7 @@ class InMemoryInventoryRepository(
             description = "${updated.name} (${updated.assetCode}) diperbarui.",
             type = ActivityType.UPDATED,
         )
+        publishState()
         return RepositoryResult.Success(updated)
     }
 
@@ -204,7 +247,7 @@ class InMemoryInventoryRepository(
         if (assets.none { it.id == assetId }) {
             return RepositoryResult.Error("Aset tidak ditemukan.")
         }
-        if (borrowings.any { it.assetId == assetId && it.requestStatus != BorrowRequestStatus.REJECTED && it.borrowingStatus != BorrowingStatus.RETURNED }) {
+        if (hasActiveBorrowingsForAsset(assetId)) {
             return RepositoryResult.Error("Aset masih memiliki peminjaman aktif.")
         }
 
@@ -214,6 +257,7 @@ class InMemoryInventoryRepository(
             description = "Satu data aset dihapus dari repository lokal.",
             type = ActivityType.ASSET_DELETED,
         )
+        publishState()
         return RepositoryResult.Success(Unit)
     }
 
@@ -235,6 +279,12 @@ class InMemoryInventoryRepository(
         )
 
         categories.add(category)
+        addActivity(
+            title = "Kategori ditambah",
+            description = "Kategori ${category.name} ditambahkan ke daftar kategori aset.",
+            type = ActivityType.UPDATED,
+        )
+        publishState()
         return RepositoryResult.Success(category)
     }
 
@@ -269,6 +319,12 @@ class InMemoryInventoryRepository(
             }
         }
 
+        addActivity(
+            title = "Kategori diubah",
+            description = "Kategori ${updated.name} diperbarui.",
+            type = ActivityType.UPDATED,
+        )
+        publishState()
         return RepositoryResult.Success(updated)
     }
 
@@ -279,6 +335,12 @@ class InMemoryInventoryRepository(
 
         val removed = categories.removeAll { it.id == categoryId }
         return if (removed) {
+            addActivity(
+                title = "Kategori dihapus",
+                description = "Satu kategori aset dihapus dari repository lokal.",
+                type = ActivityType.UPDATED,
+            )
+            publishState()
             RepositoryResult.Success(Unit)
         } else {
             RepositoryResult.Error("Kategori tidak ditemukan.")
@@ -291,6 +353,9 @@ class InMemoryInventoryRepository(
         val validation = BorrowingFormValidator.validate(form, asset.availableQuantity)
         if (!validation.isValid) {
             return RepositoryResult.Error("Form pengajuan belum valid.")
+        }
+        if (hasActiveBorrowingForAsset(form.borrowerId, form.assetId)) {
+            return RepositoryResult.Error("Kamu masih memiliki pengajuan atau peminjaman aktif untuk aset ini.")
         }
 
         val borrowing = Borrowing(
@@ -318,6 +383,7 @@ class InMemoryInventoryRepository(
             description = "${borrowing.borrowerName} mengajukan ${borrowing.assetName} untuk ${borrowing.eventName}.",
             type = ActivityType.BORROWED,
         )
+        publishState()
         return RepositoryResult.Success(borrowing)
     }
 
@@ -356,6 +422,7 @@ class InMemoryInventoryRepository(
             description = "${updated.borrowerName} meminjam ${updated.quantity} ${updated.assetName}.",
             type = ActivityType.BORROW_APPROVED,
         )
+        publishState()
         return RepositoryResult.Success(updated)
     }
 
@@ -380,6 +447,7 @@ class InMemoryInventoryRepository(
             description = "Pengajuan ${updated.assetName} dari ${updated.borrowerName} ditolak.",
             type = ActivityType.BORROW_REJECTED,
         )
+        publishState()
         return RepositoryResult.Success(updated)
     }
 
@@ -420,6 +488,7 @@ class InMemoryInventoryRepository(
             description = "${updated.borrowerName} mengajukan pengembalian ${updated.assetName}.",
             type = ActivityType.RETURNED,
         )
+        publishState()
         return RepositoryResult.Success(updated)
     }
 
@@ -477,10 +546,12 @@ class InMemoryInventoryRepository(
                 type = ActivityType.ASSET_FLAGGED,
             )
         }
+        publishState()
         return RepositoryResult.Success(updatedBorrowing)
     }
 
     fun updateOverdueStatuses(currentDate: String = now()) {
+        var hasChanges = false
         for (index in borrowings.indices) {
             val borrowing = borrowings[index]
             if (
@@ -489,9 +560,28 @@ class InMemoryInventoryRepository(
                 borrowing.dueDate < currentDate
             ) {
                 borrowings[index] = borrowing.copy(borrowingStatus = BorrowingStatus.OVERDUE)
+                hasChanges = true
             }
         }
+        if (hasChanges) {
+            publishState()
+        }
     }
+
+    fun findActiveBorrowingForAsset(borrowerId: String, assetId: String): Borrowing? =
+        borrowings.firstOrNull { borrowing ->
+            borrowing.borrowerId == borrowerId &&
+                borrowing.assetId == assetId &&
+                borrowing.isActiveBorrowing()
+        }
+
+    fun hasActiveBorrowingForAsset(borrowerId: String, assetId: String): Boolean =
+        findActiveBorrowingForAsset(borrowerId, assetId) != null
+
+    fun hasActiveBorrowingsForAsset(assetId: String): Boolean =
+        borrowings.any { borrowing ->
+            borrowing.assetId == assetId && borrowing.isActiveBorrowing()
+        }
 
     private fun AssetFormData.withResolvedCategoryName(): AssetFormData {
         val category = categories.firstOrNull { it.id == categoryId }
@@ -528,6 +618,54 @@ class InMemoryInventoryRepository(
                 type = type,
             ),
         )
+    }
+
+    private fun Borrowing.isActiveBorrowing(): Boolean =
+        requestStatus == BorrowRequestStatus.PENDING ||
+            (
+                requestStatus == BorrowRequestStatus.APPROVED &&
+                    borrowingStatus in setOf(
+                        BorrowingStatus.BORROWED,
+                        BorrowingStatus.OVERDUE,
+                        BorrowingStatus.RETURN_REQUESTED,
+                    )
+                )
+
+    private fun currentState(): KelotraRepositoryState =
+        KelotraRepositoryState(
+            assets = assets.toList(),
+            categories = categories.toList(),
+            borrowings = borrowings.toList(),
+            activities = activities.toList(),
+            currentUserRole = currentUserRole,
+            version = stateVersion,
+        )
+
+    private fun publishState(persist: Boolean = true) {
+        stateVersion += 1
+        val nextState = currentState()
+        _state.value = nextState
+        if (persist) {
+            persistence.save(nextState)
+        }
+    }
+
+    private fun resetIndexes() {
+        nextAssetIndex = nextIndexAfter(assets.map { it.id }, "asset-")
+        nextCategoryIndex = nextIndexAfter(categories.map { it.id }, "cat-")
+        nextBorrowingIndex = nextIndexAfter(borrowings.map { it.id }, "borrowing-")
+        nextActivityIndex = nextIndexAfter(activities.map { it.id }, "activity-")
+    }
+
+    private fun nextIndexAfter(ids: List<String>, prefix: String): Int =
+        ids.mapNotNull { id -> id.removePrefix(prefix).toIntOrNull() }
+            .maxOrNull()
+            ?.plus(1)
+            ?: 1
+
+    private fun <T> MutableList<T>.resetWith(values: List<T>) {
+        clear()
+        addAll(values)
     }
 
     private fun mergeNotes(existing: String, addition: String): String =
