@@ -53,6 +53,7 @@ enum class BackendActivityType {
     RETURN_REQUESTED,
     RETURN_VERIFIED,
     ASSET_FLAGGED,
+    AUTH_LOGIN_SUCCESS,
 }
 
 enum class BackendAssetAvailability {

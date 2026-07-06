@@ -5,6 +5,7 @@ import com.kelotra.app.server.config.ServerDependencies
 import com.kelotra.app.server.config.configureServerPlugins
 import com.kelotra.app.server.config.createProductionDependencies
 import com.kelotra.app.server.route.assetRoutes
+import com.kelotra.app.server.route.authRoutes
 import com.kelotra.app.server.route.borrowingRoutes
 import com.kelotra.app.server.route.categoryRoutes
 import com.kelotra.app.server.route.healthRoutes
@@ -27,7 +28,7 @@ fun Application.module() {
 }
 
 fun Application.configureKelotraServer(dependencies: ServerDependencies) {
-    configureServerPlugins()
+    configureServerPlugins(dependencies.jwtService)
 
     monitor.subscribe(ApplicationStopped) {
         dependencies.dataSource?.close()
@@ -38,6 +39,7 @@ fun Application.configureKelotraServer(dependencies: ServerDependencies) {
             call.respondText(sayHello("Ktor"))
         }
         healthRoutes(dependencies.databaseHealthChecker)
+        authRoutes(dependencies.actorProvider, dependencies.authService)
         categoryRoutes(dependencies.actorProvider, dependencies.categoryService)
         assetRoutes(dependencies.actorProvider, dependencies.assetService)
         borrowingRoutes(dependencies.actorProvider, dependencies.borrowingService)

@@ -13,6 +13,10 @@ enum class ApiErrorCode {
     ACTIVE_BORROWING_EXISTS,
     ACTIVE_RETURN_EXISTS,
     INSUFFICIENT_STOCK,
+    INVALID_CREDENTIALS,
+    TOKEN_EXPIRED,
+    TOKEN_INVALID,
+    USER_INACTIVE,
     INTERNAL_ERROR,
 }
 
@@ -66,3 +70,15 @@ fun activeReturnExists(message: String = "Pengajuan pengembalian aktif sudah ada
 
 fun insufficientStock(message: String = "Stok aset tidak mencukupi."): Nothing =
     throw ApiException(ApiErrorCode.INSUFFICIENT_STOCK, HttpStatusCode.UnprocessableEntity, message)
+
+fun invalidCredentials(message: String = "Email atau kata sandi tidak valid."): Nothing =
+    throw ApiException(ApiErrorCode.INVALID_CREDENTIALS, HttpStatusCode.Unauthorized, message)
+
+fun tokenExpired(message: String = "Token sudah kedaluwarsa."): Nothing =
+    throw ApiException(ApiErrorCode.TOKEN_EXPIRED, HttpStatusCode.Unauthorized, message)
+
+fun tokenInvalid(message: String = "Token tidak valid."): Nothing =
+    throw ApiException(ApiErrorCode.TOKEN_INVALID, HttpStatusCode.Unauthorized, message)
+
+fun userInactive(message: String = "User tidak aktif atau tidak ditemukan."): Nothing =
+    throw ApiException(ApiErrorCode.USER_INACTIVE, HttpStatusCode.Unauthorized, message)

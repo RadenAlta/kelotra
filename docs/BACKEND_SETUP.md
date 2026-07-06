@@ -1,6 +1,6 @@
 # Backend Setup Kelotra
 
-Dokumen ini menjelaskan setup backend Kelotra sampai Backend Phase 2B. Client Android/Web masih memakai local demo repository dan belum diarahkan ke API.
+Dokumen ini menjelaskan setup backend Kelotra sampai Backend Phase 2C-1. Client Android/Web masih memakai local demo repository dan belum diarahkan ke API.
 
 ## Status Modul Server
 
@@ -13,6 +13,8 @@ Modul `:server` adalah aplikasi Ktor JVM dengan Netty.
   - `GET /`
   - `GET /health`
   - `GET /health/db`
+  - `POST /api/v1/auth/login`
+  - `GET /api/v1/auth/me`
   - `GET /api/v1/categories`
   - `POST /api/v1/categories`
   - `PUT /api/v1/categories/{id}`
@@ -43,10 +45,12 @@ Dependency baru hanya ditambahkan ke modul `:server`.
 - PostgreSQL JDBC 42.7.12: driver resmi PostgreSQL.
 - HikariCP 7.1.0: connection pool produksi yang umum dipakai di JVM.
 - Flyway Core dan Flyway PostgreSQL 12.10.0: migration runner saat server startup.
+- Ktor Auth dan Ktor Auth JWT 3.5.0: authentication plugin resmi Ktor, versi sama dengan Ktor server.
+- jBCrypt 0.4: BCrypt password verification di JVM.
 
 Kelotra memilih Exposed dibanding jOOQ untuk phase ini karena lebih sederhana untuk portofolio mahasiswa, mudah dipahami pada project Kotlin/Ktor, tidak membutuhkan code generation, dan cukup untuk CRUD serta transaksi stok pada Phase 2B.
 
-Phase 2B tidak menambahkan dependency baru. Workflow borrowing memakai Ktor, Exposed JDBC transaction runner, PostgreSQL JDBC, HikariCP, dan Flyway yang sudah dipasang pada Phase 2A.
+Phase 2C-1 hanya menambahkan dependency server untuk authentication. Tidak ada dependency client KMP yang ditambahkan.
 
 ## Environment
 
@@ -69,6 +73,19 @@ Variable utama:
 - `POSTGRES_USER`
 - `POSTGRES_PASSWORD`
 - `POSTGRES_POOL_SIZE`
+- `JWT_SECRET`
+- `JWT_ISSUER`
+- `JWT_AUDIENCE`
+- `JWT_REALM`
+- `JWT_EXPIRES_IN_MINUTES`
+
+`JWT_SECRET` wajib minimal 32 karakter. Jangan memakai secret production yang sama dengan development.
+
+Contoh membuat secret lokal PowerShell:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```
 
 ## Menjalankan PostgreSQL Lokal
 
@@ -96,10 +113,10 @@ Flyway selalu membaca `classpath:migrations`, sehingga aman untuk `:server:run`,
 Untuk menambah migration baru, tambahkan file SQL baru di `server/db/migrations` dengan urutan versi berikutnya:
 
 ```text
-004_nama_migration.sql
+005_nama_migration.sql
 ```
 
-Jangan mengubah ulang `001_initial_schema.sql`, `002_borrowing_lifecycle_mvp.sql`, atau `003_borrowing_workflow_indexes.sql` setelah database lokal sudah mencatat version tersebut.
+Jangan mengubah ulang `001_initial_schema.sql`, `002_borrowing_lifecycle_mvp.sql`, `003_borrowing_workflow_indexes.sql`, atau `004_auth_password_hashes.sql` setelah database lokal sudah mencatat version tersebut.
 
 Cara cek Flyway history:
 
@@ -130,6 +147,7 @@ Jalankan lewat Gradle:
 
 ```powershell
 $env:SERVER_PORT="8091"
+$env:JWT_SECRET="<secret-lokal-minimal-32-karakter>"
 .\gradlew.bat :server:run
 ```
 
@@ -137,6 +155,7 @@ Atau jalankan fat jar setelah build:
 
 ```powershell
 $env:SERVER_PORT="8091"
+$env:JWT_SECRET="<secret-lokal-minimal-32-karakter>"
 & "C:\Users\raden\.gradle\jdks\amazon_com_inc_-21-amd64-windows.2\bin\java.exe" -jar server\build\libs\server-all.jar
 ```
 
@@ -147,9 +166,38 @@ Invoke-WebRequest http://127.0.0.1:8091/health -UseBasicParsing
 Invoke-WebRequest http://127.0.0.1:8091/health/db -UseBasicParsing
 ```
 
-## Development Actor
+## JWT Login
 
-JWT production belum dibuat. Endpoint role-protected memakai actor development sementara dan hanya aktif saat:
+Kredensial development lokal:
+
+- Admin: `admin@kelotra.local` / `Kelotra123!`
+- Member: `nadia@kelotra.local` / `Kelotra123!`
+
+Kredensial ini hanya untuk local development/demo dan tidak boleh digunakan pada production.
+
+Contoh login:
+
+```powershell
+$base = "http://127.0.0.1:8091"
+$login = Invoke-RestMethod "$base/api/v1/auth/login" `
+  -Method POST `
+  -ContentType "application/json" `
+  -Body '{"email":"admin@kelotra.local","password":"Kelotra123!"}'
+
+$token = $login.token
+$headers = @{Authorization = "Bearer $token"}
+Invoke-RestMethod "$base/api/v1/auth/me" -Headers $headers
+```
+
+Gunakan `$headers` untuk endpoint protected:
+
+```powershell
+Invoke-RestMethod "$base/api/v1/categories" -Headers $headers
+```
+
+## Development Actor Fallback
+
+Endpoint role-protected tetap mendukung actor development sementara dan hanya aktif saat:
 
 ```text
 APP_ENV=development
@@ -168,6 +216,13 @@ UUID seed:
 - Member kedua: `00000000-0000-0000-0000-000000000003`
 
 Role selalu dibaca dari tabel `users`, bukan dari header role. Jika header hilang atau user tidak ditemukan, server mengembalikan `401`. Jika role tidak sesuai endpoint, server mengembalikan `403`.
+
+Prioritas actor:
+
+1. `Authorization: Bearer <jwt-token>` valid.
+2. `X-Kelotra-Dev-User-Id` hanya saat `APP_ENV=development`.
+
+Pada production, dev actor header ditolak/diabaikan dan semua protected endpoint wajib memakai JWT valid. Fallback ini wajib dihapus sebelum production release.
 
 ## Build dan Test
 
@@ -197,7 +252,7 @@ Invoke-WebRequest "$base/api/v1/borrowings?page=1&pageSize=2" -Headers $adminHea
 Invoke-WebRequest "$base/api/v1/notifications?page=1&pageSize=2" -Headers $memberHeaders -UseBasicParsing
 ```
 
-Workflow yang perlu tetap lolos sebelum Phase 2C:
+Workflow yang perlu tetap lolos setelah Phase 2C-1:
 
 - Member membuat borrowing baru: status `PENDING`, stok belum berkurang.
 - Duplicate borrowing aktif untuk aset dan member yang sama mengembalikan `409 ACTIVE_BORROWING_EXISTS`.
@@ -216,4 +271,6 @@ Workflow yang perlu tetap lolos sebelum Phase 2C:
 - Password tidak dikirim pada API response.
 - Error response tidak menampilkan stack trace, SQL query mentah, connection string, atau detail internal server.
 - Local demo repository client tetap ada dan belum dihubungkan ke backend.
-- JWT production belum dibuat; header actor development hanya untuk `APP_ENV=development`.
+- JWT secret wajib dari environment dan tidak dilog.
+- Header actor development hanya fallback untuk `APP_ENV=development`.
+- Refresh token, password reset, dan integrasi client belum dibuat.

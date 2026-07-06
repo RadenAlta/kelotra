@@ -1,8 +1,13 @@
 package com.kelotra.app
 
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import com.kelotra.app.server.auth.DevelopmentActorProvider
+import com.kelotra.app.server.auth.JwtService
+import com.kelotra.app.server.auth.PasswordHasher
 import com.kelotra.app.server.config.ServerConfig
 import com.kelotra.app.server.config.ServerDependencies
+import com.kelotra.app.server.config.JwtSettings
 import com.kelotra.app.server.database.DatabaseReadinessChecker
 import com.kelotra.app.server.model.AssetInput
 import com.kelotra.app.server.model.AssetInventoryRecord
@@ -26,6 +31,7 @@ import com.kelotra.app.server.model.NotificationRecord
 import com.kelotra.app.server.model.PagedResult
 import com.kelotra.app.server.model.ReturnRequestInput
 import com.kelotra.app.server.model.ReturnRequestRecord
+import com.kelotra.app.server.model.UserCredentialsRecord
 import com.kelotra.app.server.model.UserRecord
 import com.kelotra.app.server.model.VerifyReturnInput
 import com.kelotra.app.server.repository.ActivityLogRepository
@@ -36,6 +42,7 @@ import com.kelotra.app.server.repository.NotificationRepository
 import com.kelotra.app.server.repository.TransactionRunner
 import com.kelotra.app.server.repository.UserRepository
 import com.kelotra.app.server.service.ActivityLogService
+import com.kelotra.app.server.service.AuthService
 import com.kelotra.app.server.service.AssetService
 import com.kelotra.app.server.service.BorrowingService
 import com.kelotra.app.server.service.BorrowingStatusPolicy
@@ -52,7 +59,11 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.Date
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,6 +80,152 @@ class ApplicationTest {
         assertEquals(HttpStatusCode.OK, client.get("/health/db").status)
         assertEquals(HttpStatusCode.OK, client.get("/api/v1/categories") { memberActor() }.status)
         assertEquals(HttpStatusCode.OK, client.get("/api/v1/assets") { memberActor() }.status)
+    }
+
+    @Test
+    fun adminAndMemberLoginReturnJwtWithoutPasswordHash() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val admin = client.post("/api/v1/auth/login") {
+            jsonBody(loginJson("admin@kelotra.local", TestFixture.DEV_PASSWORD))
+        }
+        val member = client.post("/api/v1/auth/login") {
+            jsonBody(loginJson("nadia@kelotra.local", TestFixture.DEV_PASSWORD))
+        }
+
+        assertEquals(HttpStatusCode.OK, admin.status)
+        assertEquals(HttpStatusCode.OK, member.status)
+        assertTrue(admin.bodyAsText().contains(""""tokenType":"Bearer""""))
+        assertTrue(member.bodyAsText().contains(""""role":"MEMBER""""))
+        assertFalse(admin.bodyAsText().contains("password_hash", ignoreCase = true))
+        assertFalse(member.bodyAsText().contains("password_hash", ignoreCase = true))
+        assertTrue(fixture.activityLogs.has(BackendActivityType.AUTH_LOGIN_SUCCESS))
+    }
+
+    @Test
+    fun invalidLoginAlwaysReturnsGeneric401() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val wrongEmail = client.post("/api/v1/auth/login") {
+            jsonBody(loginJson("missing@kelotra.local", TestFixture.DEV_PASSWORD))
+        }
+        val wrongPassword = client.post("/api/v1/auth/login") {
+            jsonBody(loginJson("admin@kelotra.local", "salah"))
+        }
+
+        assertEquals(HttpStatusCode.Unauthorized, wrongEmail.status)
+        assertEquals(HttpStatusCode.Unauthorized, wrongPassword.status)
+        assertTrue(wrongEmail.bodyAsText().contains("Email atau kata sandi tidak valid."))
+        assertTrue(wrongPassword.bodyAsText().contains("Email atau kata sandi tidak valid."))
+        assertFalse(fixture.activityLogs.has(BackendActivityType.AUTH_LOGIN_SUCCESS))
+    }
+
+    @Test
+    fun validJwtOpensAuthMeAndInvalidOrExpiredTokenReturns401() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val token = loginToken("nadia@kelotra.local", TestFixture.DEV_PASSWORD)
+        val me = client.get("/api/v1/auth/me") { bearer(token) }
+        assertEquals(HttpStatusCode.OK, me.status)
+        assertTrue(me.bodyAsText().contains("nadia@kelotra.local"))
+        assertFalse(me.bodyAsText().contains("password_hash", ignoreCase = true))
+
+        val invalid = client.get("/api/v1/auth/me") { bearer("bukan-token") }
+        assertEquals(HttpStatusCode.Unauthorized, invalid.status)
+        assertTrue(invalid.bodyAsText().contains("TOKEN_INVALID"))
+
+        val expired = client.get("/api/v1/auth/me") { bearer(fixture.expiredToken(TestFixture.MEMBER_ID)) }
+        assertEquals(HttpStatusCode.Unauthorized, expired.status)
+        assertTrue(expired.bodyAsText().contains("TOKEN_EXPIRED"))
+    }
+
+    @Test
+    fun jwtRoleAuthorizationWorksForCategoriesAndBorrowings() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val adminToken = loginToken("admin@kelotra.local", TestFixture.DEV_PASSWORD)
+        val memberToken = loginToken("nadia@kelotra.local", TestFixture.DEV_PASSWORD)
+
+        val adminCreate = client.post("/api/v1/categories") {
+            bearer(adminToken)
+            jsonBody("""{"name":"Dokumentasi","description":"Kamera","iconName":"camera"}""")
+        }
+        assertEquals(HttpStatusCode.Created, adminCreate.status)
+
+        val memberCreateCategory = client.post("/api/v1/categories") {
+            bearer(memberToken)
+            jsonBody("""{"name":"Tidak Boleh","description":"","iconName":"category"}""")
+        }
+        assertEquals(HttpStatusCode.Forbidden, memberCreateCategory.status)
+
+        val borrowing = client.post("/api/v1/borrowings") {
+            bearer(memberToken)
+            jsonBody(borrowingJson(quantity = 1))
+        }
+        assertEquals(HttpStatusCode.Created, borrowing.status)
+    }
+
+    @Test
+    fun memberJwtCannotReadOtherMemberBorrowing() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val memberToken = loginToken("nadia@kelotra.local", TestFixture.DEV_PASSWORD)
+        val secondMemberToken = loginToken("raka@kelotra.local", TestFixture.DEV_PASSWORD)
+        val borrowingId = createBorrowingWithBearer(memberToken)
+
+        val otherMemberDetail = client.get("/api/v1/borrowings/$borrowingId") { bearer(secondMemberToken) }
+        assertEquals(HttpStatusCode.Forbidden, otherMemberDetail.status)
+    }
+
+    @Test
+    fun jwtTakesPriorityOverDevelopmentActorHeader() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val memberToken = loginToken("nadia@kelotra.local", TestFixture.DEV_PASSWORD)
+        val response = client.post("/api/v1/categories") {
+            bearer(memberToken)
+            adminActor()
+            jsonBody("""{"name":"Tidak Boleh","description":"","iconName":"category"}""")
+        }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+    }
+
+    @Test
+    fun developmentActorOnlyWorksInDevelopmentEnvironment() = testApplication {
+        val developmentFixture = TestFixture()
+        application { configureKelotraServer(developmentFixture.dependencies(environment = "development")) }
+
+        assertEquals(HttpStatusCode.OK, client.get("/api/v1/categories") { memberActor() }.status)
+    }
+
+    @Test
+    fun productionEnvironmentRejectsDevelopmentActorHeader() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies(environment = "production")) }
+
+        val response = client.get("/api/v1/categories") { memberActor() }
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertTrue(response.bodyAsText().contains("TOKEN_INVALID"))
+    }
+
+    @Test
+    fun inactiveUserAfterTokenCannotAccessProtectedEndpoint() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val token = loginToken("nadia@kelotra.local", TestFixture.DEV_PASSWORD)
+        fixture.users.deactivate(TestFixture.MEMBER_ID)
+
+        val response = client.get("/api/v1/auth/me") { bearer(token) }
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertTrue(response.bodyAsText().contains("USER_INACTIVE"))
     }
 
     @Test
@@ -291,6 +448,29 @@ class ApplicationTest {
         return response.bodyAsText().extractFirstId()
     }
 
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.createBorrowingWithBearer(
+        token: String,
+        body: String = borrowingJson(quantity = 2),
+    ): String {
+        val response = client.post("/api/v1/borrowings") {
+            bearer(token)
+            jsonBody(body)
+        }
+        assertEquals(HttpStatusCode.Created, response.status)
+        return response.bodyAsText().extractFirstId()
+    }
+
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.loginToken(
+        email: String,
+        password: String,
+    ): String {
+        val response = client.post("/api/v1/auth/login") {
+            jsonBody(loginJson(email, password))
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        return response.bodyAsText().extractToken()
+    }
+
     private suspend fun io.ktor.server.testing.ApplicationTestBuilder.approvedReturnedBorrowing(quantity: Int): String {
         val borrowingId = createBorrowing(body = borrowingJson(quantity = quantity))
         assertEquals(HttpStatusCode.OK, client.post("/api/v1/borrowings/$borrowingId/approve") { adminActor() }.status)
@@ -316,10 +496,22 @@ class ApplicationTest {
         header(DevelopmentActorProvider.DEV_USER_ID_HEADER, TestFixture.SECOND_MEMBER_ID.toString())
     }
 
+    private fun io.ktor.client.request.HttpRequestBuilder.bearer(token: String) {
+        header("Authorization", "Bearer $token")
+    }
+
     private fun io.ktor.client.request.HttpRequestBuilder.jsonBody(value: String) {
         contentType(ContentType.Application.Json)
         setBody(value)
     }
+
+    private fun loginJson(email: String, password: String): String =
+        """
+        {
+          "email": "$email",
+          "password": "$password"
+        }
+        """.trimIndent()
 
     private fun borrowingJson(
         quantity: Int,
@@ -370,6 +562,14 @@ private class TestFixture {
     val categories = FakeCategoryRepository()
     val assets = FakeAssetRepository(categories)
     val borrowings = FakeBorrowingRepository()
+    val jwtSettings = JwtSettings(
+        secret = TEST_JWT_SECRET,
+        issuer = "kelotra-server-test",
+        audience = "kelotra-client-test",
+        realm = "Kelotra Test API",
+        expiresInMinutes = 60,
+    )
+    val jwtService = JwtService(jwtSettings)
     private val transactionRunner = ImmediateTransactionRunner
 
     init {
@@ -377,16 +577,25 @@ private class TestFixture {
         assets.activeBorrowingChecker = { assetId -> borrowings.hasActiveForAsset(assetId) }
     }
 
-    fun dependencies(): ServerDependencies {
+    fun dependencies(environment: String = "development"): ServerDependencies {
         val activityLogService = ActivityLogService(activityLogs)
+        val authService = AuthService(
+            transactionRunner = transactionRunner,
+            userRepository = users,
+            passwordHasher = FakePasswordHasher,
+            jwtService = jwtService,
+            activityLogService = activityLogService,
+        )
         val notificationService = NotificationService(transactionRunner, notifications, users)
         val overdueService = OverdueService(borrowings)
-        val config = ServerConfig(host = "0.0.0.0", port = 0, environment = "development")
+        val config = ServerConfig(host = "0.0.0.0", port = 0, environment = environment)
         return ServerDependencies(
             config = config,
             dataSource = null,
             databaseHealthChecker = FakeDatabaseReadinessChecker,
-            actorProvider = DevelopmentActorProvider(config, transactionRunner, users),
+            jwtService = jwtService,
+            actorProvider = DevelopmentActorProvider(config, transactionRunner, users, jwtService),
+            authService = authService,
             categoryService = CategoryService(transactionRunner, categories, activityLogService),
             assetService = AssetService(transactionRunner, assets, categories, activityLogService),
             borrowingService = BorrowingService(
@@ -402,7 +611,19 @@ private class TestFixture {
         )
     }
 
+    fun expiredToken(userId: UUID): String {
+        val expiredJwtService = JwtService(
+            jwtSettings,
+            Clock.fixed(Instant.parse("2020-01-01T00:00:00Z"), ZoneOffset.UTC),
+        )
+        val user = requireNotNull(users.findLocal(userId))
+        return expiredJwtService.generate(user).token
+    }
+
     companion object {
+        const val DEV_PASSWORD = "Kelotra123!"
+        const val TEST_PASSWORD_HASH = "fake-bcrypt-hash"
+        const val TEST_JWT_SECRET = "test-secret-for-kelotra-phase-2c-auth"
         val ADMIN_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val MEMBER_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000002")
         val SECOND_MEMBER_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000003")
@@ -420,15 +641,69 @@ private object FakeDatabaseReadinessChecker : DatabaseReadinessChecker {
     override fun isConnected(): Boolean = true
 }
 
+private object FakePasswordHasher : PasswordHasher {
+    override fun verify(password: String, passwordHash: String?): Boolean =
+        password == TestFixture.DEV_PASSWORD && passwordHash == TestFixture.TEST_PASSWORD_HASH
+}
+
 private class FakeUserRepository : UserRepository {
-    private val users = mapOf(
-        TestFixture.ADMIN_ID to UserRecord(TestFixture.ADMIN_ID, "Dimas Arya", "admin@kelotra.local", BackendUserRole.ADMIN),
-        TestFixture.MEMBER_ID to UserRecord(TestFixture.MEMBER_ID, "Nadia Putri", "nadia@kelotra.local", BackendUserRole.MEMBER),
-        TestFixture.SECOND_MEMBER_ID to UserRecord(TestFixture.SECOND_MEMBER_ID, "Raka Pratama", "raka@kelotra.local", BackendUserRole.MEMBER),
+    private val users = linkedMapOf(
+        TestFixture.ADMIN_ID to MutableUser(
+            UserRecord(
+                TestFixture.ADMIN_ID,
+                "Dimas Arya",
+                "admin@kelotra.local",
+                BackendUserRole.ADMIN,
+                "Admin / Divisi Logistik",
+                "0800-0000-0001",
+            ),
+        ),
+        TestFixture.MEMBER_ID to MutableUser(
+            UserRecord(
+                TestFixture.MEMBER_ID,
+                "Nadia Putri",
+                "nadia@kelotra.local",
+                BackendUserRole.MEMBER,
+                "Anggota / Peminjam",
+                "0812-3456-7890",
+            ),
+        ),
+        TestFixture.SECOND_MEMBER_ID to MutableUser(
+            UserRecord(
+                TestFixture.SECOND_MEMBER_ID,
+                "Raka Pratama",
+                "raka@kelotra.local",
+                BackendUserRole.MEMBER,
+                "Panitia Acara",
+                "0812-0000-0003",
+            ),
+        ),
     )
 
-    override suspend fun findActiveById(id: UUID): UserRecord? = users[id]
-    override suspend fun findActiveAdmins(): List<UserRecord> = users.values.filter { it.role == BackendUserRole.ADMIN }
+    override suspend fun findActiveById(id: UUID): UserRecord? =
+        users[id]?.takeIf { it.active }?.record
+
+    override suspend fun findActiveByEmail(email: String): UserCredentialsRecord? =
+        users.values
+            .firstOrNull { it.active && it.record.email.equals(email, ignoreCase = true) }
+            ?.let { UserCredentialsRecord(it.record, it.passwordHash) }
+
+    override suspend fun findActiveAdmins(): List<UserRecord> =
+        users.values.mapNotNull { user ->
+            user.record.takeIf { user.active && it.role == BackendUserRole.ADMIN }
+        }
+
+    fun deactivate(id: UUID) {
+        users[id]?.active = false
+    }
+
+    fun findLocal(id: UUID): UserRecord? = users[id]?.record
+
+    private data class MutableUser(
+        val record: UserRecord,
+        var active: Boolean = true,
+        val passwordHash: String = TestFixture.TEST_PASSWORD_HASH,
+    )
 }
 
 private class FakeCategoryRepository : CategoryRepository {
@@ -781,5 +1056,8 @@ private class FakeActivityLogRepository : ActivityLogRepository {
 
 private fun String.extractFirstId(): String =
     requireNotNull(Regex(""""id":"([^"]+)"""").find(this)).groupValues[1]
+
+private fun String.extractToken(): String =
+    requireNotNull(Regex(""""token":"([^"]+)"""").find(this)).groupValues[1]
 
 private const val NOW = "2026-07-06T00:00:00Z"

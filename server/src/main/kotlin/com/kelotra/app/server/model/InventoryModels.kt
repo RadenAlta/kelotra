@@ -7,6 +7,13 @@ data class UserRecord(
     val name: String,
     val email: String,
     val role: BackendUserRole,
+    val unit: String,
+    val contact: String,
+)
+
+data class UserCredentialsRecord(
+    val user: UserRecord,
+    val passwordHash: String?,
 )
 
 data class CategoryRecord(

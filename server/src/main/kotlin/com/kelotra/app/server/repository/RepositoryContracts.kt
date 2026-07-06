@@ -15,6 +15,7 @@ import com.kelotra.app.server.model.NotificationRecord
 import com.kelotra.app.server.model.PagedResult
 import com.kelotra.app.server.model.ReturnRequestInput
 import com.kelotra.app.server.model.ReturnRequestRecord
+import com.kelotra.app.server.model.UserCredentialsRecord
 import com.kelotra.app.server.model.UserRecord
 import com.kelotra.app.server.model.VerifyReturnInput
 import java.time.LocalDate
@@ -26,6 +27,7 @@ interface TransactionRunner {
 
 interface UserRepository {
     suspend fun findActiveById(id: UUID): UserRecord?
+    suspend fun findActiveByEmail(email: String): UserCredentialsRecord?
     suspend fun findActiveAdmins(): List<UserRecord>
 }
 

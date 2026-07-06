@@ -21,13 +21,14 @@ Server menjalankan migration otomatis lewat Flyway saat startup. Gradle mengemas
 - `001_initial_schema.sql`: schema awal users, categories, assets, borrowings, return requests, notifications, dan activity logs.
 - `002_borrowing_lifecycle_mvp.sql`: menyesuaikan lifecycle borrowing MVP dengan `borrowing_status` nullable.
 - `003_borrowing_workflow_indexes.sql`: memperbarui partial unique index borrowing aktif, menambah index workflow, dan mengizinkan `assets.total_quantity >= 0` untuk kasus semua unit hilang.
+- `004_auth_password_hashes.sql`: menambahkan activity type `AUTH_LOGIN_SUCCESS` dan mengisi BCrypt `password_hash` untuk user seed development.
 
 Jika database development sudah pernah dibuat melalui Docker init sebelum Flyway aktif, Flyway memakai baseline version `1`, lalu menjalankan migration setelahnya.
 
 Untuk menambah migration baru, buat file SQL baru di `server/db/migrations` dengan version berikutnya, misalnya:
 
 ```text
-004_nama_perubahan.sql
+005_nama_perubahan.sql
 ```
 
 Jika schema lokal sudah berada di version tertentu, jangan membuat ulang migration lama. Jalankan server dengan migration terbaru tersedia; Flyway akan membaca `flyway_schema_history` dan menjalankan hanya version yang belum terpasang.
@@ -72,7 +73,7 @@ Kolom penting:
 - `updated_at`
 - `deleted_at`
 
-Phase 2A belum memakai login JWT. Development actor mengambil user dari tabel ini berdasarkan header `X-Kelotra-Dev-User-Id`.
+Phase 2C-1 memakai login JWT. `password_hash` berisi BCrypt hash dan tidak boleh dikirim melalui API response, JWT, log, atau dokumentasi selain hash seed development pada migration. Development actor tetap tersedia hanya sebagai fallback `APP_ENV=development`.
 
 ## asset_categories
 
@@ -299,6 +300,10 @@ Phase 2B menambahkan pencatatan untuk:
 - `RETURN_REQUESTED`
 - `RETURN_VERIFIED`
 - perubahan kondisi aset menjadi rusak atau hilang setelah verifikasi pengembalian
+
+Phase 2C-1 menambahkan:
+
+- `AUTH_LOGIN_SUCCESS`
 
 ## Soft Delete vs Hard Delete
 

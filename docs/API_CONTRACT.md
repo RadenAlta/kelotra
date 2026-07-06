@@ -6,17 +6,30 @@ Base path:
 /api/v1
 ```
 
-Backend Phase 2B sudah mengimplementasikan Health, Categories, Assets, Borrowings, Return workflow, dan Notifications. Reports serta authentication production masih kontrak untuk phase berikutnya.
+Backend Phase 2C-1 sudah mengimplementasikan Health, Authentication JWT, Categories, Assets, Borrowings, Return workflow, dan Notifications. Reports masih kontrak untuk phase berikutnya.
 
-## Development Actor
+## Authorization
 
-Sebelum JWT dibuat, endpoint protected memakai header development:
+Endpoint protected menerima JWT:
+
+```text
+Authorization: Bearer <jwt-token>
+```
+
+JWT didapat dari `POST /api/v1/auth/login`. Server selalu mengambil user terbaru dari tabel `users` berdasarkan subject token. Jika user sudah nonaktif atau soft deleted setelah token dibuat, endpoint mengembalikan `401 USER_INACTIVE`.
+
+Fallback sementara untuk compatibility testing:
 
 ```text
 X-Kelotra-Dev-User-Id: <uuid user seed>
 ```
 
-Mekanisme ini hanya aktif saat `APP_ENV=development`. Server mengambil role dari tabel `users`. Header kosong atau user tidak ditemukan menghasilkan `401`; role tidak sesuai menghasilkan `403`.
+Aturan fallback:
+
+- Hanya aktif saat `APP_ENV=development`.
+- Tidak dipakai jika `Authorization: Bearer <token>` tersedia.
+- Pada production, protected endpoint wajib memakai JWT valid.
+- Role tetap dibaca dari database.
 
 ## Format Error
 
@@ -40,6 +53,10 @@ Error code aktif:
 - `ACTIVE_BORROWING_EXISTS`
 - `ACTIVE_RETURN_EXISTS`
 - `INSUFFICIENT_STOCK`
+- `INVALID_CREDENTIALS`
+- `TOKEN_EXPIRED`
+- `TOKEN_INVALID`
+- `USER_INACTIVE`
 - `INTERNAL_ERROR`
 
 Response error tidak boleh berisi password, stack trace, SQL query, connection string, atau detail internal server.
@@ -83,14 +100,12 @@ Status:
 
 Role: Public
 
-Status kontrak: belum diimplementasikan pada Phase 2B.
-
 Request:
 
 ```json
 {
   "email": "admin@kelotra.local",
-  "password": "string"
+  "password": "Kelotra123!"
 }
 ```
 
@@ -98,21 +113,41 @@ Response `200`:
 
 ```json
 {
+  "token": "jwt-token",
+  "tokenType": "Bearer",
+  "expiresInMinutes": 60,
   "user": {
     "id": "uuid",
     "name": "Dimas Arya",
     "email": "admin@kelotra.local",
-    "role": "ADMIN"
-  },
-  "token": "jwt-token-phase-berikutnya"
+    "role": "ADMIN",
+    "unit": "Admin / Divisi Logistik"
+  }
 }
 ```
+
+Status:
+
+- `200` berhasil
+- `400` email atau password kosong
+- `401 INVALID_CREDENTIALS` email atau password salah
+
+Aturan bisnis:
+
+- Email dicari case-insensitive.
+- User harus aktif dan belum soft deleted.
+- Password dibandingkan dengan `password_hash` BCrypt.
+- Response tidak pernah mengembalikan `password_hash`.
+- JWT memuat subject user id, email, role, issuer, audience, dan expiration.
+- JWT tidak memuat password, hash password, atau secret.
+- Login sukses mencatat activity log `AUTH_LOGIN_SUCCESS`.
+- Login gagal tidak membuat activity log.
 
 ### GET /api/v1/auth/me
 
 Role: Admin, Member
 
-Status kontrak: belum diimplementasikan pada Phase 2B.
+Authorization: Bearer token.
 
 Response `200`:
 
@@ -121,9 +156,24 @@ Response `200`:
   "id": "uuid",
   "name": "Nadia Putri",
   "email": "nadia@kelotra.local",
-  "role": "MEMBER"
+  "role": "MEMBER",
+  "unit": "Anggota / Peminjam",
+  "contact": "0812-3456-7890"
 }
 ```
+
+Status:
+
+- `200` berhasil
+- `401 TOKEN_INVALID` token hilang atau tidak valid
+- `401 TOKEN_EXPIRED` token kedaluwarsa
+- `401 USER_INACTIVE` user token sudah nonaktif atau soft deleted
+
+Aturan bisnis:
+
+- User berasal dari JWT subject.
+- Data response diambil ulang dari database.
+- Response tidak pernah mengembalikan `password_hash`.
 
 ## Categories
 
@@ -521,6 +571,7 @@ Aturan bisnis:
 - Quantity tidak boleh melebihi `available_quantity`.
 - Status awal mengikuti lifecycle MVP: `PENDING` dan `borrowingStatus = null`.
 - Pengajuan tidak mengurangi stok.
+- `borrowerName` tidak dikirim dari client; server memakai nama user dari actor database.
 - Satu user tidak boleh memiliki pengajuan/peminjaman aktif untuk aset yang sama.
 - Membuat notifikasi untuk member dan semua admin aktif.
 - Mencatat activity log `BORROWING_REQUESTED`.
@@ -731,10 +782,10 @@ Status:
 
 Role: Admin
 
-Status kontrak: belum diimplementasikan pada Phase 2B.
+Status kontrak: belum diimplementasikan pada Phase 2C-1.
 
 ### GET /api/v1/reports/inventory
 
 Role: Admin
 
-Status kontrak: belum diimplementasikan pada Phase 2B.
+Status kontrak: belum diimplementasikan pada Phase 2C-1.
