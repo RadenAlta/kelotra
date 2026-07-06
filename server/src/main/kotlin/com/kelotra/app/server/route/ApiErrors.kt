@@ -10,6 +10,9 @@ enum class ApiErrorCode {
     NOT_FOUND,
     VALIDATION_ERROR,
     CONFLICT,
+    ACTIVE_BORROWING_EXISTS,
+    ACTIVE_RETURN_EXISTS,
+    INSUFFICIENT_STOCK,
     INTERNAL_ERROR,
 }
 
@@ -54,3 +57,12 @@ fun notFound(message: String): Nothing =
 
 fun conflict(message: String, details: Map<String, String> = emptyMap()): Nothing =
     throw ApiException(ApiErrorCode.CONFLICT, HttpStatusCode.Conflict, message, details)
+
+fun activeBorrowingExists(message: String = "Member masih memiliki peminjaman aktif untuk aset ini."): Nothing =
+    throw ApiException(ApiErrorCode.ACTIVE_BORROWING_EXISTS, HttpStatusCode.Conflict, message)
+
+fun activeReturnExists(message: String = "Pengajuan pengembalian aktif sudah ada."): Nothing =
+    throw ApiException(ApiErrorCode.ACTIVE_RETURN_EXISTS, HttpStatusCode.Conflict, message)
+
+fun insufficientStock(message: String = "Stok aset tidak mencukupi."): Nothing =
+    throw ApiException(ApiErrorCode.INSUFFICIENT_STOCK, HttpStatusCode.UnprocessableEntity, message)

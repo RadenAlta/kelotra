@@ -1,13 +1,23 @@
 package com.kelotra.app.server.repository
 
 import com.kelotra.app.server.model.AssetInput
+import com.kelotra.app.server.model.AssetInventoryRecord
 import com.kelotra.app.server.model.AssetQuery
 import com.kelotra.app.server.model.AssetRecord
 import com.kelotra.app.server.model.BackendActivityType
+import com.kelotra.app.server.model.BorrowingInput
+import com.kelotra.app.server.model.BorrowingQuery
+import com.kelotra.app.server.model.BorrowingRecord
 import com.kelotra.app.server.model.CategoryInput
 import com.kelotra.app.server.model.CategoryRecord
+import com.kelotra.app.server.model.NotificationInput
+import com.kelotra.app.server.model.NotificationRecord
 import com.kelotra.app.server.model.PagedResult
+import com.kelotra.app.server.model.ReturnRequestInput
+import com.kelotra.app.server.model.ReturnRequestRecord
 import com.kelotra.app.server.model.UserRecord
+import com.kelotra.app.server.model.VerifyReturnInput
+import java.time.LocalDate
 import java.util.UUID
 
 interface TransactionRunner {
@@ -16,6 +26,7 @@ interface TransactionRunner {
 
 interface UserRepository {
     suspend fun findActiveById(id: UUID): UserRecord?
+    suspend fun findActiveAdmins(): List<UserRecord>
 }
 
 interface CategoryRepository {
@@ -36,6 +47,43 @@ interface AssetRepository {
     suspend fun update(id: UUID, input: AssetInput, actorId: UUID): AssetRecord?
     suspend fun softDelete(id: UUID, actorId: UUID): Boolean
     suspend fun hasActiveBorrowing(assetId: UUID): Boolean
+    suspend fun findInventoryForUpdate(assetId: UUID): AssetInventoryRecord?
+    suspend fun decrementAvailableQuantity(assetId: UUID, quantity: Int): Boolean
+    suspend fun applyReturnedGood(assetId: UUID, quantity: Int): Boolean
+    suspend fun applyReturnedDamaged(assetId: UUID): Boolean
+    suspend fun applyReturnedLost(assetId: UUID, quantity: Int): Boolean
+}
+
+interface BorrowingRepository {
+    suspend fun refreshOverdue(today: LocalDate): Int
+    suspend fun findPage(query: BorrowingQuery): PagedResult<BorrowingRecord>
+    suspend fun findById(id: UUID): BorrowingRecord?
+    suspend fun findByIdForUpdate(id: UUID): BorrowingRecord?
+    suspend fun hasActiveBorrowing(assetId: UUID, borrowerId: UUID): Boolean
+    suspend fun create(input: BorrowingInput, borrower: UserRecord): BorrowingRecord
+    suspend fun approve(id: UUID, actorId: UUID): Boolean
+    suspend fun reject(id: UUID, actorId: UUID, reason: String): Boolean
+    suspend fun createReturnRequest(
+        borrowingId: UUID,
+        requestedBy: UUID,
+        input: ReturnRequestInput,
+    ): ReturnRequestRecord
+    suspend fun findPendingReturnRequestForUpdate(borrowingId: UUID): ReturnRequestRecord?
+    suspend fun markReturnRequested(borrowingId: UUID): Boolean
+    suspend fun verifyReturn(
+        returnRequestId: UUID,
+        actorId: UUID,
+        input: VerifyReturnInput,
+    ): Boolean
+    suspend fun markReturned(borrowingId: UUID): Boolean
+}
+
+interface NotificationRepository {
+    suspend fun create(input: NotificationInput): NotificationRecord
+    suspend fun createMany(inputs: List<NotificationInput>)
+    suspend fun findPage(userId: UUID, page: Int, pageSize: Int): PagedResult<NotificationRecord>
+    suspend fun findById(id: UUID): NotificationRecord?
+    suspend fun markRead(id: UUID, userId: UUID): Boolean
 }
 
 interface ActivityLogRepository {

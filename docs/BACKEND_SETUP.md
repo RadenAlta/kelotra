@@ -1,6 +1,6 @@
 # Backend Setup Kelotra
 
-Dokumen ini menjelaskan setup backend Kelotra sampai Backend Phase 2A. Client Android/Web masih memakai local demo repository dan belum diarahkan ke API.
+Dokumen ini menjelaskan setup backend Kelotra sampai Backend Phase 2B. Client Android/Web masih memakai local demo repository dan belum diarahkan ke API.
 
 ## Status Modul Server
 
@@ -22,8 +22,18 @@ Modul `:server` adalah aplikasi Ktor JVM dengan Netty.
   - `POST /api/v1/assets`
   - `PUT /api/v1/assets/{id}`
   - `DELETE /api/v1/assets/{id}`
+  - `GET /api/v1/borrowings`
+  - `GET /api/v1/borrowings/me`
+  - `GET /api/v1/borrowings/{id}`
+  - `POST /api/v1/borrowings`
+  - `POST /api/v1/borrowings/{id}/approve`
+  - `POST /api/v1/borrowings/{id}/reject`
+  - `POST /api/v1/borrowings/{id}/return-request`
+  - `POST /api/v1/borrowings/{id}/verify-return`
+  - `GET /api/v1/notifications`
+  - `POST /api/v1/notifications/{id}/read`
 
-## Dependency Server Phase 2A
+## Dependency Server
 
 Dependency baru hanya ditambahkan ke modul `:server`.
 
@@ -35,6 +45,8 @@ Dependency baru hanya ditambahkan ke modul `:server`.
 - Flyway Core dan Flyway PostgreSQL 12.10.0: migration runner saat server startup.
 
 Kelotra memilih Exposed dibanding jOOQ untuk phase ini karena lebih sederhana untuk portofolio mahasiswa, mudah dipahami pada project Kotlin/Ktor, tidak membutuhkan code generation, dan cukup untuk CRUD serta transaksi stok pada Phase 2B.
+
+Phase 2B tidak menambahkan dependency baru. Workflow borrowing memakai Ktor, Exposed JDBC transaction runner, PostgreSQL JDBC, HikariCP, dan Flyway yang sudah dipasang pada Phase 2A.
 
 ## Environment
 
@@ -84,10 +96,10 @@ Flyway selalu membaca `classpath:migrations`, sehingga aman untuk `:server:run`,
 Untuk menambah migration baru, tambahkan file SQL baru di `server/db/migrations` dengan urutan versi berikutnya:
 
 ```text
-003_nama_migration.sql
+004_nama_migration.sql
 ```
 
-Jangan mengubah ulang `001_initial_schema.sql` atau `002_borrowing_lifecycle_mvp.sql` setelah database lokal sudah mencatat version tersebut.
+Jangan mengubah ulang `001_initial_schema.sql`, `002_borrowing_lifecycle_mvp.sql`, atau `003_borrowing_workflow_indexes.sql` setelah database lokal sudah mencatat version tersebut.
 
 Cara cek Flyway history:
 
@@ -153,6 +165,7 @@ UUID seed:
 
 - Admin: `00000000-0000-0000-0000-000000000001`
 - Member: `00000000-0000-0000-0000-000000000002`
+- Member kedua: `00000000-0000-0000-0000-000000000003`
 
 Role selalu dibaca dari tabel `users`, bukan dari header role. Jika header hilang atau user tidak ditemukan, server mengembalikan `401`. Jika role tidak sesuai endpoint, server mengembalikan `403`.
 
@@ -163,9 +176,44 @@ Role selalu dibaca dari tabel `users`, bukan dari header role. Jika header hilan
 .\gradlew.bat :server:build --console=plain --stacktrace
 ```
 
+## Verifikasi Workflow Phase 2B
+
+Setelah server berjalan di `8091`, gunakan header development:
+
+```powershell
+$base = "http://127.0.0.1:8091"
+$adminHeaders = @{"X-Kelotra-Dev-User-Id"="00000000-0000-0000-0000-000000000001"}
+$memberHeaders = @{"X-Kelotra-Dev-User-Id"="00000000-0000-0000-0000-000000000002"}
+```
+
+Cek endpoint dasar:
+
+```powershell
+Invoke-WebRequest "$base/health" -UseBasicParsing
+Invoke-WebRequest "$base/health/db" -UseBasicParsing
+Invoke-WebRequest "$base/api/v1/categories?page=1&pageSize=2" -Headers $memberHeaders -UseBasicParsing
+Invoke-WebRequest "$base/api/v1/assets?page=1&pageSize=2" -Headers $memberHeaders -UseBasicParsing
+Invoke-WebRequest "$base/api/v1/borrowings?page=1&pageSize=2" -Headers $adminHeaders -UseBasicParsing
+Invoke-WebRequest "$base/api/v1/notifications?page=1&pageSize=2" -Headers $memberHeaders -UseBasicParsing
+```
+
+Workflow yang perlu tetap lolos sebelum Phase 2C:
+
+- Member membuat borrowing baru: status `PENDING`, stok belum berkurang.
+- Duplicate borrowing aktif untuk aset dan member yang sama mengembalikan `409 ACTIVE_BORROWING_EXISTS`.
+- Admin approve borrowing: status menjadi `APPROVED/BORROWED`, stok tersedia berkurang.
+- Approve kedua pada borrowing yang sama mengembalikan `409`.
+- Member mengajukan return: status menjadi `RETURN_REQUESTED`.
+- Duplicate return request mengembalikan `409 ACTIVE_RETURN_EXISTS`.
+- Admin verify return `GOOD`: stok tersedia bertambah.
+- Admin verify return `DAMAGED`: stok tersedia tidak bertambah dan kondisi aset menjadi `DAMAGED`.
+- Admin verify return `LOST`: stok tersedia tidak bertambah dan total quantity berkurang.
+- Delete aset dengan borrowing aktif mengembalikan `409`.
+
 ## Catatan Keamanan
 
 - Password database tidak ditulis ke source code.
 - Password tidak dikirim pada API response.
 - Error response tidak menampilkan stack trace, SQL query mentah, connection string, atau detail internal server.
 - Local demo repository client tetap ada dan belum dihubungkan ke backend.
+- JWT production belum dibuat; header actor development hanya untuk `APP_ENV=development`.

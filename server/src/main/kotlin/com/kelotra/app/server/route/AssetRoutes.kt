@@ -96,22 +96,3 @@ private fun io.ktor.server.application.ApplicationCall.assetQuery(): AssetQuery 
         pageSize = pageSize,
     )
 }
-
-private fun io.ktor.server.application.ApplicationCall.queryInt(
-    name: String,
-    defaultValue: Int,
-    minValue: Int,
-    maxValue: Int? = null,
-): Int {
-    val rawValue = request.queryParameters[name]?.trim()?.takeIf { it.isNotBlank() }
-        ?: return defaultValue
-    val parsed = rawValue.toIntOrNull()
-        ?: validationError(details = mapOf(name to "Nilai harus berupa angka."))
-    if (parsed < minValue) {
-        validationError(details = mapOf(name to "Nilai minimal adalah $minValue."))
-    }
-    if (maxValue != null && parsed > maxValue) {
-        validationError(details = mapOf(name to "Nilai maksimal adalah $maxValue."))
-    }
-    return parsed
-}

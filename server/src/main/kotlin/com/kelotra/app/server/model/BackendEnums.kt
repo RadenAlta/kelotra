@@ -24,6 +24,22 @@ enum class BackendBorrowingStatus {
     OVERDUE,
 }
 
+enum class BackendReturnRequestStatus {
+    PENDING,
+    VERIFIED,
+    REJECTED,
+}
+
+enum class BackendNotificationType {
+    BORROWING_REQUESTED,
+    BORROWING_APPROVED,
+    BORROWING_REJECTED,
+    RETURN_REQUESTED,
+    RETURN_VERIFIED,
+    DUE_SOON,
+    SYSTEM,
+}
+
 enum class BackendActivityType {
     ASSET_CREATED,
     ASSET_UPDATED,

@@ -5,6 +5,7 @@ import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 internal fun currentConnection(): Connection =
@@ -18,6 +19,12 @@ internal fun ResultSet.nullableUuid(column: String): UUID? =
 
 internal fun ResultSet.instantString(column: String): String =
     getTimestamp(column).toInstantString()
+
+internal fun ResultSet.nullableInstantString(column: String): String? =
+    getTimestamp(column)?.toInstantString()
+
+internal fun ResultSet.localDate(column: String): LocalDate =
+    getDate(column).toLocalDate()
 
 private fun Timestamp.toInstantString(): String =
     toInstant().toString()

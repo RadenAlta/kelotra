@@ -1,8 +1,11 @@
 package com.kelotra.app.server.dto
 
 import com.kelotra.app.server.model.AssetRecord
+import com.kelotra.app.server.model.BorrowingRecord
 import com.kelotra.app.server.model.CategoryRecord
+import com.kelotra.app.server.model.NotificationRecord
 import com.kelotra.app.server.model.PagedResult
+import com.kelotra.app.server.model.ReturnRequestRecord
 
 fun CategoryRecord.toResponseDto(): CategoryResponseDto =
     CategoryResponseDto(
@@ -29,6 +32,63 @@ fun AssetRecord.toResponseDto(): AssetResponseDto =
         description = description,
         createdAt = createdAt,
         updatedAt = updatedAt,
+    )
+
+fun BorrowingRecord.toResponseDto(): BorrowingResponseDto =
+    BorrowingResponseDto(
+        id = id.toString(),
+        assetId = assetId.toString(),
+        assetName = assetName,
+        assetCode = assetCode,
+        borrowerId = borrowerId.toString(),
+        borrowerName = borrowerName,
+        borrowerContact = borrowerContact,
+        eventName = eventName,
+        quantity = quantity,
+        borrowDate = borrowDate.toString(),
+        dueDate = dueDate.toString(),
+        requestStatus = requestStatus.name,
+        borrowingStatus = borrowingStatus?.name,
+        notes = notes,
+        rejectionReason = rejectionReason,
+        approvedBy = approvedBy?.toString(),
+        approvedAt = approvedAt,
+        rejectedBy = rejectedBy?.toString(),
+        rejectedAt = rejectedAt,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        returnRequest = returnRequest?.toResponseDto(),
+    )
+
+fun ReturnRequestRecord.toResponseDto(): ReturnRequestResponseDto =
+    ReturnRequestResponseDto(
+        id = id.toString(),
+        borrowingId = borrowingId.toString(),
+        requestedBy = requestedBy.toString(),
+        returnDate = returnDate.toString(),
+        returnedQuantity = returnedQuantity,
+        returnCondition = returnCondition.name,
+        notes = notes,
+        status = status.name,
+        verifiedBy = verifiedBy?.toString(),
+        verifiedAt = verifiedAt,
+        acceptedQuantity = acceptedQuantity,
+        finalCondition = finalCondition?.name,
+        verificationNotes = verificationNotes,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )
+
+fun NotificationRecord.toResponseDto(): NotificationResponseDto =
+    NotificationResponseDto(
+        id = id.toString(),
+        title = title,
+        message = message,
+        type = type.name,
+        relatedAssetId = relatedAssetId?.toString(),
+        relatedBorrowingId = relatedBorrowingId?.toString(),
+        readAt = readAt,
+        createdAt = createdAt,
     )
 
 fun <T, R> PagedResult<T>.toResponseDto(mapper: (T) -> R): PagedResponseDto<R> {

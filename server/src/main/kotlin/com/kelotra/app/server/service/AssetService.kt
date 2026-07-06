@@ -83,7 +83,9 @@ class AssetService(
         transactionRunner.run {
             val asset = assetRepository.findActiveById(id)
                 ?: notFound("Aset tidak ditemukan.")
-            // Phase 2B will enforce active borrowing checks through hasActiveBorrowing.
+            if (assetRepository.hasActiveBorrowing(id)) {
+                conflict("Aset masih memiliki pengajuan atau peminjaman aktif.")
+            }
             val deleted = assetRepository.softDelete(id, actor.id)
             if (!deleted) notFound("Aset tidak ditemukan.")
             activityLogService.record(

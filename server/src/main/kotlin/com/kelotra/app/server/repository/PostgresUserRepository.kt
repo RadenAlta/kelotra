@@ -27,4 +27,30 @@ class PostgresUserRepository : UserRepository {
             }
         }
     }
+
+    override suspend fun findActiveAdmins(): List<UserRecord> {
+        val sql = """
+            SELECT id, name, email, role
+            FROM users
+            WHERE role = 'ADMIN'
+              AND is_active = TRUE
+              AND deleted_at IS NULL
+            ORDER BY lower(name), email
+        """.trimIndent()
+
+        currentConnection().prepareStatement(sql).use { statement ->
+            statement.executeQuery().use { resultSet ->
+                val admins = mutableListOf<UserRecord>()
+                while (resultSet.next()) {
+                    admins += UserRecord(
+                        id = resultSet.uuid("id"),
+                        name = resultSet.getString("name"),
+                        email = resultSet.getString("email"),
+                        role = BackendUserRole.valueOf(resultSet.getString("role")),
+                    )
+                }
+                return admins
+            }
+        }
+    }
 }

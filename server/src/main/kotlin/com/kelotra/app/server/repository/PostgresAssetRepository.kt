@@ -1,6 +1,7 @@
 package com.kelotra.app.server.repository
 
 import com.kelotra.app.server.model.AssetInput
+import com.kelotra.app.server.model.AssetInventoryRecord
 import com.kelotra.app.server.model.AssetQuery
 import com.kelotra.app.server.model.AssetRecord
 import com.kelotra.app.server.model.BackendAssetAvailability
@@ -221,8 +222,13 @@ class PostgresAssetRepository : AssetRepository {
             SELECT 1
             FROM borrowings
             WHERE asset_id = ?::uuid
-              AND request_status IN ('PENDING', 'APPROVED')
-              AND borrowing_status IN ('BORROWED', 'RETURN_REQUESTED', 'OVERDUE')
+              AND (
+                    request_status = 'PENDING'
+                    OR (
+                        request_status = 'APPROVED'
+                        AND borrowing_status IN ('BORROWED', 'RETURN_REQUESTED', 'OVERDUE')
+                    )
+              )
             LIMIT 1
         """.trimIndent()
 
@@ -231,6 +237,104 @@ class PostgresAssetRepository : AssetRepository {
             statement.executeQuery().use { resultSet ->
                 return resultSet.next()
             }
+        }
+    }
+
+    override suspend fun findInventoryForUpdate(assetId: UUID): AssetInventoryRecord? {
+        val sql = """
+            SELECT id, name, asset_code, total_quantity, available_quantity, condition
+            FROM assets
+            WHERE id = ?::uuid
+              AND deleted_at IS NULL
+            FOR UPDATE
+        """.trimIndent()
+
+        currentConnection().prepareStatement(sql).use { statement ->
+            statement.setString(1, assetId.toString())
+            statement.executeQuery().use { resultSet ->
+                if (!resultSet.next()) return null
+                return AssetInventoryRecord(
+                    id = resultSet.uuid("id"),
+                    name = resultSet.getString("name"),
+                    assetCode = resultSet.getString("asset_code"),
+                    totalQuantity = resultSet.getInt("total_quantity"),
+                    availableQuantity = resultSet.getInt("available_quantity"),
+                    condition = BackendAssetCondition.valueOf(resultSet.getString("condition")),
+                )
+            }
+        }
+    }
+
+    override suspend fun decrementAvailableQuantity(assetId: UUID, quantity: Int): Boolean {
+        val sql = """
+            UPDATE assets
+            SET available_quantity = available_quantity - ?,
+                updated_at = now()
+            WHERE id = ?::uuid
+              AND deleted_at IS NULL
+              AND available_quantity >= ?
+        """.trimIndent()
+
+        currentConnection().prepareStatement(sql).use { statement ->
+            statement.setInt(1, quantity)
+            statement.setString(2, assetId.toString())
+            statement.setInt(3, quantity)
+            return statement.executeUpdate() == 1
+        }
+    }
+
+    override suspend fun applyReturnedGood(assetId: UUID, quantity: Int): Boolean {
+        val sql = """
+            UPDATE assets
+            SET available_quantity = available_quantity + ?,
+                condition = 'GOOD',
+                updated_at = now()
+            WHERE id = ?::uuid
+              AND deleted_at IS NULL
+              AND available_quantity + ? <= total_quantity
+        """.trimIndent()
+
+        currentConnection().prepareStatement(sql).use { statement ->
+            statement.setInt(1, quantity)
+            statement.setString(2, assetId.toString())
+            statement.setInt(3, quantity)
+            return statement.executeUpdate() == 1
+        }
+    }
+
+    override suspend fun applyReturnedDamaged(assetId: UUID): Boolean {
+        val sql = """
+            UPDATE assets
+            SET condition = 'DAMAGED',
+                updated_at = now()
+            WHERE id = ?::uuid
+              AND deleted_at IS NULL
+        """.trimIndent()
+
+        currentConnection().prepareStatement(sql).use { statement ->
+            statement.setString(1, assetId.toString())
+            return statement.executeUpdate() == 1
+        }
+    }
+
+    override suspend fun applyReturnedLost(assetId: UUID, quantity: Int): Boolean {
+        val sql = """
+            UPDATE assets
+            SET total_quantity = total_quantity - ?,
+                condition = 'LOST',
+                updated_at = now()
+            WHERE id = ?::uuid
+              AND deleted_at IS NULL
+              AND total_quantity >= ?
+              AND available_quantity <= total_quantity - ?
+        """.trimIndent()
+
+        currentConnection().prepareStatement(sql).use { statement ->
+            statement.setInt(1, quantity)
+            statement.setString(2, assetId.toString())
+            statement.setInt(3, quantity)
+            statement.setInt(4, quantity)
+            return statement.executeUpdate() == 1
         }
     }
 

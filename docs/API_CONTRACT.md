@@ -6,7 +6,7 @@ Base path:
 /api/v1
 ```
 
-Backend Phase 2A sudah mengimplementasikan Health, Categories, dan Assets. Endpoint lain masih kontrak untuk phase berikutnya.
+Backend Phase 2B sudah mengimplementasikan Health, Categories, Assets, Borrowings, Return workflow, dan Notifications. Reports serta authentication production masih kontrak untuk phase berikutnya.
 
 ## Development Actor
 
@@ -30,13 +30,16 @@ Mekanisme ini hanya aktif saat `APP_ENV=development`. Server mengambil role dari
 }
 ```
 
-Error code Phase 2A:
+Error code aktif:
 
 - `UNAUTHORIZED`
 - `FORBIDDEN`
 - `NOT_FOUND`
 - `VALIDATION_ERROR`
 - `CONFLICT`
+- `ACTIVE_BORROWING_EXISTS`
+- `ACTIVE_RETURN_EXISTS`
+- `INSUFFICIENT_STOCK`
 - `INTERNAL_ERROR`
 
 Response error tidak boleh berisi password, stack trace, SQL query, connection string, atau detail internal server.
@@ -80,7 +83,7 @@ Status:
 
 Role: Public
 
-Status kontrak: belum diimplementasikan pada Phase 2A.
+Status kontrak: belum diimplementasikan pada Phase 2B.
 
 Request:
 
@@ -109,7 +112,7 @@ Response `200`:
 
 Role: Admin, Member
 
-Status kontrak: belum diimplementasikan pada Phase 2A.
+Status kontrak: belum diimplementasikan pada Phase 2B.
 
 Response `200`:
 
@@ -371,17 +374,17 @@ Status:
 - `401`
 - `403`
 - `404` aset tidak ditemukan atau sudah soft deleted
+- `409` aset masih memiliki pengajuan atau peminjaman aktif
 
-Aturan bisnis Phase 2A:
+Aturan bisnis:
 
 - Delete memakai soft delete pada `deleted_at`.
-- Belum memblokir aset dengan borrowing aktif karena Borrowing API belum aktif.
-- Repository sudah menyediakan method `hasActiveBorrowing` untuk enforcement Phase 2B.
+- Delete diblokir jika aset masih memiliki borrowing aktif: `PENDING`, `APPROVED/BORROWED`, `APPROVED/RETURN_REQUESTED`, atau `APPROVED/OVERDUE`.
 - Mencatat activity log `ASSET_DELETED`.
 
 ## Borrowings
 
-Endpoint Borrowings belum diimplementasikan pada Phase 2A. Kontrak berikut dipakai untuk Phase 2B.
+Endpoint Borrowings aktif pada Phase 2B.
 
 ### Lifecycle Borrowing MVP
 
@@ -415,13 +418,83 @@ Keterbatasan MVP:
 
 Role: Admin
 
-Query: `search`, `requestStatus`, `borrowingStatus`, `page`, `pageSize`.
+Query:
+
+- `search`: nama peminjam, nama aset, atau nama kegiatan
+- `requestStatus`: `PENDING`, `APPROVED`, `REJECTED`
+- `borrowingStatus`: `BORROWED`, `RETURN_REQUESTED`, `RETURNED`, `OVERDUE`
+- `page`: default `1`
+- `pageSize`: default `20`, maksimal `100`
+
+Response `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "assetId": "uuid",
+      "assetName": "Stand Mic",
+      "borrowerId": "uuid",
+      "borrowerName": "Nadia Putri",
+      "borrowerContact": "0812-3456-7890",
+      "eventName": "Seminar Nasional",
+      "quantity": 2,
+      "borrowDate": "2026-07-06",
+      "dueDate": "2026-07-08",
+      "requestStatus": "PENDING",
+      "borrowingStatus": null,
+      "notes": "Untuk panggung utama.",
+      "rejectionReason": null,
+      "returnRequest": null,
+      "createdAt": "2026-07-06T00:00:00Z",
+      "updatedAt": "2026-07-06T00:00:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "pageSize": 20,
+    "totalItems": 1,
+    "totalPages": 1
+  }
+}
+```
+
+Aturan bisnis:
+
+- Sebelum list diambil, server menyegarkan status overdue untuk borrowing `APPROVED/BORROWED` yang `dueDate` sudah lewat.
+- Admin bisa melihat seluruh borrowing.
 
 ### GET /api/v1/borrowings/me
 
 Role: Member
 
-Aturan bisnis: Member hanya melihat borrowing miliknya sendiri.
+Query: sama seperti Admin list.
+
+Response `200`: format sama seperti Admin list.
+
+Aturan bisnis:
+
+- Member hanya melihat borrowing miliknya sendiri.
+- Status overdue disegarkan sebelum list diambil.
+
+### GET /api/v1/borrowings/{id}
+
+Role: Admin, Member
+
+Response `200`: borrowing detail.
+
+Status:
+
+- `200` berhasil
+- `401`
+- `403` member mencoba melihat borrowing user lain
+- `404` borrowing tidak ditemukan
+
+Aturan bisnis:
+
+- Admin dapat melihat semua borrowing.
+- Member hanya dapat melihat miliknya sendiri.
 
 ### POST /api/v1/borrowings
 
@@ -447,16 +520,44 @@ Aturan bisnis:
 - Quantity harus lebih dari 0.
 - Quantity tidak boleh melebihi `available_quantity`.
 - Status awal mengikuti lifecycle MVP: `PENDING` dan `borrowingStatus = null`.
+- Pengajuan tidak mengurangi stok.
+- Satu user tidak boleh memiliki pengajuan/peminjaman aktif untuk aset yang sama.
+- Membuat notifikasi untuk member dan semua admin aktif.
+- Mencatat activity log `BORROWING_REQUESTED`.
+
+Status:
+
+- `201` berhasil
+- `400` body tidak valid atau tanggal tidak valid
+- `401`
+- `403` bukan Member
+- `404` aset tidak ditemukan
+- `409 ACTIVE_BORROWING_EXISTS`
+- `422 INSUFFICIENT_STOCK`
 
 ### POST /api/v1/borrowings/{id}/approve
 
 Role: Admin
 
+Response `200`: borrowing detail terbaru.
+
 Aturan bisnis:
 
 - Hanya borrowing `PENDING` yang bisa disetujui.
 - `available_quantity` aset berkurang dalam transaksi yang sama.
+- Stok tidak boleh menjadi negatif.
 - Status menjadi `APPROVED` dan `BORROWED`.
+- Membuat notifikasi untuk member.
+- Mencatat activity log `BORROWING_APPROVED`.
+
+Status:
+
+- `200` berhasil
+- `401`
+- `403` bukan Admin
+- `404` borrowing tidak ditemukan
+- `409` borrowing sudah diproses atau bukan `PENDING`
+- `422 INSUFFICIENT_STOCK`
 
 ### POST /api/v1/borrowings/{id}/reject
 
@@ -474,6 +575,18 @@ Aturan bisnis:
 
 - Alasan penolakan wajib.
 - Status menjadi `REJECTED` dan `borrowingStatus = null`.
+- Tidak mengubah stok.
+- Membuat notifikasi untuk member.
+- Mencatat activity log `BORROWING_REJECTED`.
+
+Status:
+
+- `200` berhasil
+- `400` alasan kosong
+- `401`
+- `403` bukan Admin
+- `404` borrowing tidak ditemukan
+- `409` borrowing sudah diproses atau bukan `PENDING`
 
 ### POST /api/v1/borrowings/{id}/return-request
 
@@ -494,7 +607,22 @@ Aturan bisnis:
 
 - Tidak ada pengembalian parsial pada MVP.
 - `returnedQuantity` harus sama dengan quantity borrowing.
+- Hanya owner borrowing yang dapat membuat return request.
+- Hanya borrowing `APPROVED/BORROWED` atau `APPROVED/OVERDUE` yang dapat diajukan kembali.
+- Hanya boleh ada satu return request `PENDING`.
 - Status menjadi `RETURN_REQUESTED`.
+- Membuat notifikasi untuk member dan semua admin aktif.
+- Mencatat activity log `RETURN_REQUESTED`.
+
+Status:
+
+- `201` berhasil
+- `400` quantity tidak sesuai atau body tidak valid
+- `401`
+- `403` bukan owner borrowing
+- `404` borrowing tidak ditemukan
+- `409 ACTIVE_RETURN_EXISTS`
+- `409` status borrowing tidak memungkinkan return request
 
 ### POST /api/v1/borrowings/{id}/verify-return
 
@@ -514,23 +642,88 @@ Aturan bisnis:
 
 - Tidak ada penerimaan parsial pada MVP.
 - `acceptedQuantity` harus sama dengan quantity borrowing.
-- Jika `GOOD`, stok tersedia bertambah.
-- Jika `DAMAGED` atau `LOST`, kondisi aset diperbarui.
+- Jika `GOOD`, stok tersedia bertambah dan kondisi aset menjadi `GOOD`.
+- Jika `DAMAGED`, stok tersedia tidak bertambah dan kondisi aset menjadi `DAMAGED`.
+- Jika `LOST`, stok tersedia tidak bertambah, total quantity berkurang, dan kondisi aset menjadi `LOST`.
+- Mutasi stok dilakukan dalam transaksi yang sama dengan update return request.
+- `available_quantity` tidak boleh melebihi `total_quantity`.
 - Status menjadi `RETURNED`.
+- Membuat notifikasi untuk member.
+- Mencatat activity log `RETURN_VERIFIED`.
+- Jika kondisi akhir `DAMAGED` atau `LOST`, mencatat activity log tambahan untuk perubahan kondisi aset.
+
+Status:
+
+- `200` berhasil
+- `400` quantity tidak sesuai atau body tidak valid
+- `401`
+- `403` bukan Admin
+- `404` borrowing tidak ditemukan
+- `409` pending return request tidak ditemukan, sudah diverifikasi, atau status borrowing tidak sesuai
 
 ## Notifications
 
 ### GET /api/v1/notifications
 
-Role: Member
+Role: Admin, Member
 
-Status kontrak: belum diimplementasikan pada Phase 2A.
+Query:
+
+- `page`: default `1`
+- `pageSize`: default `20`, maksimal `100`
+
+Response `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "type": "BORROWING_APPROVED",
+      "title": "Peminjaman disetujui",
+      "message": "Pengajuan Stand Mic telah disetujui.",
+      "relatedAssetId": "uuid",
+      "relatedBorrowingId": "uuid",
+      "readAt": null,
+      "createdAt": "2026-07-06T00:00:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "pageSize": 20,
+    "totalItems": 1,
+    "totalPages": 1
+  }
+}
+```
+
+Aturan bisnis:
+
+- User hanya melihat notifikasi miliknya sendiri.
 
 ### POST /api/v1/notifications/{id}/read
 
-Role: Member
+Role: Admin, Member
 
-Status kontrak: belum diimplementasikan pada Phase 2A.
+Response `200`:
+
+```json
+{
+  "read": true
+}
+```
+
+Aturan bisnis:
+
+- User hanya dapat menandai notifikasi miliknya sendiri.
+- Operasi idempotent. Notifikasi yang sudah dibaca tetap mengembalikan `read: true`.
+
+Status:
+
+- `200` berhasil
+- `401`
+- `403` notifikasi milik user lain
+- `404` notifikasi tidak ditemukan
 
 ## Reports
 
@@ -538,10 +731,10 @@ Status kontrak: belum diimplementasikan pada Phase 2A.
 
 Role: Admin
 
-Status kontrak: belum diimplementasikan pada Phase 2A.
+Status kontrak: belum diimplementasikan pada Phase 2B.
 
 ### GET /api/v1/reports/inventory
 
 Role: Admin
 
-Status kontrak: belum diimplementasikan pada Phase 2A.
+Status kontrak: belum diimplementasikan pada Phase 2B.

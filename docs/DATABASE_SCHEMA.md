@@ -20,13 +20,14 @@ Server menjalankan migration otomatis lewat Flyway saat startup. Gradle mengemas
 
 - `001_initial_schema.sql`: schema awal users, categories, assets, borrowings, return requests, notifications, dan activity logs.
 - `002_borrowing_lifecycle_mvp.sql`: menyesuaikan lifecycle borrowing MVP dengan `borrowing_status` nullable.
+- `003_borrowing_workflow_indexes.sql`: memperbarui partial unique index borrowing aktif, menambah index workflow, dan mengizinkan `assets.total_quantity >= 0` untuk kasus semua unit hilang.
 
 Jika database development sudah pernah dibuat melalui Docker init sebelum Flyway aktif, Flyway memakai baseline version `1`, lalu menjalankan migration setelahnya.
 
 Untuk menambah migration baru, buat file SQL baru di `server/db/migrations` dengan version berikutnya, misalnya:
 
 ```text
-003_add_borrowing_indexes.sql
+004_nama_perubahan.sql
 ```
 
 Jika schema lokal sudah berada di version tertentu, jangan membuat ulang migration lama. Jalankan server dengan migration terbaru tersedia; Flyway akan membaca `flyway_schema_history` dan menjalankan hanya version yang belum terpasang.
@@ -122,10 +123,15 @@ Kolom penting:
 
 Constraint:
 
-- `total_quantity > 0`
+- `total_quantity >= 0` pada database setelah migration 003
 - `available_quantity >= 0`
 - `available_quantity <= total_quantity`
 - `asset_code` unik
+
+Catatan:
+
+- API create/update aset tetap memvalidasi `totalQuantity > 0` untuk input Admin.
+- Database mengizinkan `total_quantity = 0` agar verifikasi pengembalian `LOST` dapat mengurangi total sampai habis tanpa memaksa hard delete aset.
 
 Index:
 
@@ -133,7 +139,12 @@ Index:
 - `idx_assets_condition`
 - `idx_assets_deleted_at`
 
-Phase 2A memakai soft delete untuk aset. Pengecekan borrowing aktif belum dipakai untuk memblokir delete karena Borrowing API belum aktif, tetapi method repository sudah disiapkan.
+Phase 2B memakai soft delete untuk aset dan memblokir delete jika masih ada borrowing aktif pada aset tersebut. Status aktif adalah:
+
+- `PENDING` dengan `borrowing_status IS NULL`
+- `APPROVED/BORROWED`
+- `APPROVED/RETURN_REQUESTED`
+- `APPROVED/OVERDUE`
 
 ## borrowings
 
@@ -182,7 +193,23 @@ Index:
 - `idx_borrowings_borrowing_status`
 - `idx_borrowings_due_date`
 
-Partial unique index `uq_borrowings_active_asset_per_borrower` disiapkan untuk mencegah user yang sama memiliki peminjaman aktif pada aset yang sama. Phase 2B perlu mengevaluasi ulang index ini setelah lifecycle nullable diterapkan.
+Partial unique index `uq_borrowings_active_asset_per_borrower` mencegah user yang sama memiliki pengajuan atau peminjaman aktif pada aset yang sama.
+
+Predicate aktif setelah migration 003:
+
+```sql
+WHERE request_status = 'PENDING'
+   OR (
+       request_status = 'APPROVED'
+       AND borrowing_status IN ('BORROWED', 'RETURN_REQUESTED', 'OVERDUE')
+   )
+```
+
+Index tambahan Phase 2B:
+
+- `idx_borrowings_created_at`
+- `idx_borrowings_active_asset`
+- `idx_borrowings_overdue_candidates`
 
 ## return_requests
 
@@ -215,6 +242,16 @@ Keterbatasan MVP Phase 2B:
 - `accepted_quantity` harus sama dengan `borrowings.quantity`.
 - Semua unit pada satu pengembalian memakai satu `final_condition`.
 - Aturan kesamaan quantity ini akan ditegakkan di service Phase 2B, bukan di constraint SQL, karena membutuhkan perbandingan dengan row borrowing.
+
+Index tambahan:
+
+- `idx_return_requests_pending_borrowing_lookup`
+
+Aturan stok saat return diverifikasi:
+
+- `GOOD`: `assets.available_quantity` bertambah sejumlah borrowing dan kondisi aset menjadi `GOOD`.
+- `DAMAGED`: stok tersedia tidak bertambah dan kondisi aset menjadi `DAMAGED`.
+- `LOST`: stok tersedia tidak bertambah, `assets.total_quantity` berkurang sejumlah borrowing, dan kondisi aset menjadi `LOST`.
 
 ## notifications
 
@@ -254,6 +291,15 @@ Phase 2A mencatat activity log untuk:
 - `ASSET_UPDATED`
 - `ASSET_DELETED`
 
+Phase 2B menambahkan pencatatan untuk:
+
+- `BORROWING_REQUESTED`
+- `BORROWING_APPROVED`
+- `BORROWING_REJECTED`
+- `RETURN_REQUESTED`
+- `RETURN_VERIFIED`
+- perubahan kondisi aset menjadi rusak atau hilang setelah verifikasi pengembalian
+
 ## Soft Delete vs Hard Delete
 
 Kelotra memakai soft delete untuk `assets`, `asset_categories`, dan `users` melalui kolom `deleted_at`.
@@ -269,4 +315,4 @@ Aturan:
 
 - Query list default harus menambahkan filter `deleted_at IS NULL`.
 - Kategori yang masih dipakai aset aktif tidak boleh dihapus.
-- Aset memakai soft delete; pengecekan borrowing aktif akan ditegakkan pada Phase 2B.
+- Aset memakai soft delete; delete diblokir jika aset masih memiliki borrowing aktif.
