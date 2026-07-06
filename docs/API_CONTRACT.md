@@ -6,7 +6,7 @@ Base path:
 /api/v1
 ```
 
-Backend Phase 2C-1 sudah mengimplementasikan Health, Authentication JWT, Categories, Assets, Borrowings, Return workflow, dan Notifications. Reports masih kontrak untuk phase berikutnya.
+Backend Phase 2C-2 sudah mengimplementasikan Health, Authentication JWT, Categories, Assets, Borrowings, Return workflow, Notifications, dan Reports.
 
 ## Authorization
 
@@ -782,10 +782,114 @@ Status:
 
 Role: Admin
 
-Status kontrak: belum diimplementasikan pada Phase 2C-1.
+Authorization: Bearer token Admin.
+
+Response `200`:
+
+```json
+{
+  "totalAssets": 92,
+  "availableAssets": 71,
+  "borrowedAssets": 21,
+  "damagedAssets": 1,
+  "lostAssets": 0,
+  "pendingBorrowings": 4,
+  "activeBorrowings": 12,
+  "pendingReturns": 2,
+  "overdueBorrowings": 1,
+  "totalCategories": 8,
+  "recentActivities": [
+    {
+      "id": "uuid",
+      "type": "BORROWING_APPROVED",
+      "description": "Admin menyetujui peminjaman Stand Mic.",
+      "actorName": "Dimas Arya",
+      "relatedAssetId": "uuid",
+      "relatedBorrowingId": "uuid",
+      "createdAt": "2026-07-06T00:00:00Z"
+    }
+  ],
+  "assetsByCategory": [
+    {
+      "categoryId": "uuid",
+      "categoryName": "Audio",
+      "totalQuantity": 12,
+      "availableQuantity": 8,
+      "borrowedQuantity": 4,
+      "damagedQuantity": 0,
+      "lostQuantity": 0
+    }
+  ]
+}
+```
+
+Aturan bisnis:
+
+- Hanya Admin.
+- Member mendapat `403 FORBIDDEN`.
+- Token hilang, invalid, atau expired mendapat `401`.
+- Overdue borrowing disegarkan sebelum summary dihitung.
+- Soft deleted assets dan categories tidak masuk agregasi utama.
+- `totalAssets` adalah total unit aset aktif, sama dengan `SUM(assets.total_quantity)`.
+- `availableAssets` adalah total unit tersedia.
+- `borrowedAssets` adalah `SUM(GREATEST(total_quantity - available_quantity, 0))` untuk aset aktif.
+- `damagedAssets` dan `lostAssets` adalah total unit aset aktif berdasarkan kondisi asset row saat ini.
+- `pendingBorrowings` menghitung borrowing `PENDING`.
+- `activeBorrowings` menghitung borrowing `APPROVED` dengan status `BORROWED`, `RETURN_REQUESTED`, atau `OVERDUE`.
+- `pendingReturns` menghitung return request `PENDING`.
+- `overdueBorrowings` menghitung borrowing `APPROVED/OVERDUE`.
+- `recentActivities` maksimal 10 activity terbaru. Jika actor tidak tersedia, `actorName` menjadi `User tidak aktif`.
+- `assetsByCategory` diurutkan berdasarkan nama kategori.
 
 ### GET /api/v1/reports/inventory
 
 Role: Admin
 
-Status kontrak: belum diimplementasikan pada Phase 2C-1.
+Authorization: Bearer token Admin.
+
+Query optional:
+
+- `categoryId`: UUID kategori
+- `condition`: `GOOD`, `DAMAGED`, `LOST`
+- `availability`: `ALL`, `AVAILABLE`, `UNAVAILABLE`
+
+Response `200`:
+
+```json
+{
+  "items": [
+    {
+      "categoryId": "uuid",
+      "categoryName": "Audio",
+      "assetCount": 3,
+      "totalQuantity": 12,
+      "availableQuantity": 8,
+      "borrowedQuantity": 4,
+      "damagedQuantity": 0,
+      "lostQuantity": 0
+    }
+  ],
+  "summary": {
+    "totalCategories": 8,
+    "totalAssets": 92,
+    "totalQuantity": 120,
+    "availableQuantity": 90,
+    "borrowedQuantity": 30,
+    "damagedQuantity": 2,
+    "lostQuantity": 1
+  }
+}
+```
+
+Aturan bisnis:
+
+- Hanya Admin.
+- Member mendapat `403 FORBIDDEN`.
+- Query invalid mendapat `400 VALIDATION_ERROR`.
+- Soft deleted assets dan categories tidak dihitung.
+- `assetCount` adalah jumlah baris aset aktif dalam kategori.
+- `totalAssets` pada `summary` adalah total `assetCount`, bukan total unit.
+- `totalQuantity` adalah total unit aset.
+- `borrowedQuantity` adalah `SUM(GREATEST(total_quantity - available_quantity, 0))`.
+- Kategori aktif tetap ditampilkan walaupun tidak memiliki asset aktif, dengan angka `0`.
+- Export PDF/Excel belum dibuat pada phase ini.

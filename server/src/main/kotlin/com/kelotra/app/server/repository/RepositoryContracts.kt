@@ -4,6 +4,8 @@ import com.kelotra.app.server.model.AssetInput
 import com.kelotra.app.server.model.AssetInventoryRecord
 import com.kelotra.app.server.model.AssetQuery
 import com.kelotra.app.server.model.AssetRecord
+import com.kelotra.app.server.model.ActivityLogRecord
+import com.kelotra.app.server.model.AssetsByCategoryRecord
 import com.kelotra.app.server.model.BackendActivityType
 import com.kelotra.app.server.model.BorrowingInput
 import com.kelotra.app.server.model.BorrowingQuery
@@ -13,6 +15,8 @@ import com.kelotra.app.server.model.CategoryRecord
 import com.kelotra.app.server.model.NotificationInput
 import com.kelotra.app.server.model.NotificationRecord
 import com.kelotra.app.server.model.PagedResult
+import com.kelotra.app.server.model.InventoryReportQuery
+import com.kelotra.app.server.model.InventorySummaryRecord
 import com.kelotra.app.server.model.ReturnRequestInput
 import com.kelotra.app.server.model.ReturnRequestRecord
 import com.kelotra.app.server.model.UserCredentialsRecord
@@ -96,4 +100,21 @@ interface ActivityLogRepository {
         relatedAssetId: UUID? = null,
         relatedBorrowingId: UUID? = null,
     )
+
+    suspend fun findRecent(limit: Int): List<ActivityLogRecord>
+}
+
+interface ReportRepository {
+    suspend fun totalAssetQuantity(): Int
+    suspend fun availableAssetQuantity(): Int
+    suspend fun borrowedAssetQuantity(): Int
+    suspend fun damagedAssetQuantity(): Int
+    suspend fun lostAssetQuantity(): Int
+    suspend fun activeCategoryCount(): Int
+    suspend fun pendingBorrowingCount(): Int
+    suspend fun activeBorrowingCount(): Int
+    suspend fun pendingReturnCount(): Int
+    suspend fun overdueBorrowingCount(): Int
+    suspend fun assetsByCategory(query: InventoryReportQuery? = null): List<AssetsByCategoryRecord>
+    suspend fun inventorySummary(query: InventoryReportQuery): InventorySummaryRecord
 }

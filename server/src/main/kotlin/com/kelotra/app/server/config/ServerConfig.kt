@@ -60,3 +60,34 @@ data class JwtSettings(
         }
     }
 }
+
+data class CorsSettings(
+    val allowedOrigins: List<String>,
+    val allowCredentials: Boolean,
+) {
+    companion object {
+        fun fromEnvironment(config: ServerConfig): CorsSettings {
+            val origins = System.getenv("CORS_ALLOWED_ORIGINS")
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?.distinct()
+                ?: emptyList()
+
+            if (!config.isDevelopment && origins.isEmpty()) {
+                throw IllegalStateException("CORS_ALLOWED_ORIGINS wajib diisi pada production.")
+            }
+            if (!config.isDevelopment && origins.any { it == "*" }) {
+                throw IllegalStateException("Wildcard CORS origin tidak diizinkan pada production.")
+            }
+
+            return CorsSettings(
+                allowedOrigins = origins,
+                allowCredentials = System.getenv("CORS_ALLOW_CREDENTIALS")
+                    ?.trim()
+                    ?.equals("true", ignoreCase = true)
+                    ?: false,
+            )
+        }
+    }
+}

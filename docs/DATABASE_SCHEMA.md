@@ -23,6 +23,8 @@ Server menjalankan migration otomatis lewat Flyway saat startup. Gradle mengemas
 - `003_borrowing_workflow_indexes.sql`: memperbarui partial unique index borrowing aktif, menambah index workflow, dan mengizinkan `assets.total_quantity >= 0` untuk kasus semua unit hilang.
 - `004_auth_password_hashes.sql`: menambahkan activity type `AUTH_LOGIN_SUCCESS` dan mengisi BCrypt `password_hash` untuk user seed development.
 
+Phase 2C-2 tidak menambahkan migration baru. Reports API memakai read query dari tabel existing: `assets`, `asset_categories`, `borrowings`, `return_requests`, `activity_logs`, dan `users`.
+
 Jika database development sudah pernah dibuat melalui Docker init sebelum Flyway aktif, Flyway memakai baseline version `1`, lalu menjalankan migration setelahnya.
 
 Untuk menambah migration baru, buat file SQL baru di `server/db/migrations` dengan version berikutnya, misalnya:

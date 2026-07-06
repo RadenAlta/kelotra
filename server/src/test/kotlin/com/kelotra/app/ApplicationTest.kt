@@ -5,14 +5,17 @@ import com.auth0.jwt.algorithms.Algorithm
 import com.kelotra.app.server.auth.DevelopmentActorProvider
 import com.kelotra.app.server.auth.JwtService
 import com.kelotra.app.server.auth.PasswordHasher
+import com.kelotra.app.server.config.CorsSettings
 import com.kelotra.app.server.config.ServerConfig
 import com.kelotra.app.server.config.ServerDependencies
 import com.kelotra.app.server.config.JwtSettings
 import com.kelotra.app.server.database.DatabaseReadinessChecker
+import com.kelotra.app.server.model.ActivityLogRecord
 import com.kelotra.app.server.model.AssetInput
 import com.kelotra.app.server.model.AssetInventoryRecord
 import com.kelotra.app.server.model.AssetQuery
 import com.kelotra.app.server.model.AssetRecord
+import com.kelotra.app.server.model.AssetsByCategoryRecord
 import com.kelotra.app.server.model.BackendActivityType
 import com.kelotra.app.server.model.BackendAssetAvailability
 import com.kelotra.app.server.model.BackendAssetCondition
@@ -26,6 +29,8 @@ import com.kelotra.app.server.model.BorrowingQuery
 import com.kelotra.app.server.model.BorrowingRecord
 import com.kelotra.app.server.model.CategoryInput
 import com.kelotra.app.server.model.CategoryRecord
+import com.kelotra.app.server.model.InventoryReportQuery
+import com.kelotra.app.server.model.InventorySummaryRecord
 import com.kelotra.app.server.model.NotificationInput
 import com.kelotra.app.server.model.NotificationRecord
 import com.kelotra.app.server.model.PagedResult
@@ -39,6 +44,7 @@ import com.kelotra.app.server.repository.AssetRepository
 import com.kelotra.app.server.repository.BorrowingRepository
 import com.kelotra.app.server.repository.CategoryRepository
 import com.kelotra.app.server.repository.NotificationRepository
+import com.kelotra.app.server.repository.ReportRepository
 import com.kelotra.app.server.repository.TransactionRunner
 import com.kelotra.app.server.repository.UserRepository
 import com.kelotra.app.server.service.ActivityLogService
@@ -49,13 +55,16 @@ import com.kelotra.app.server.service.BorrowingStatusPolicy
 import com.kelotra.app.server.service.CategoryService
 import com.kelotra.app.server.service.NotificationService
 import com.kelotra.app.server.service.OverdueService
+import com.kelotra.app.server.service.ReportService
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.options
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
@@ -226,6 +235,83 @@ class ApplicationTest {
         val response = client.get("/api/v1/auth/me") { bearer(token) }
         assertEquals(HttpStatusCode.Unauthorized, response.status)
         assertTrue(response.bodyAsText().contains("USER_INACTIVE"))
+    }
+
+    @Test
+    fun reportsDashboardRequiresAdminJwtAndReturnsSummary() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val adminToken = loginToken("admin@kelotra.local", TestFixture.DEV_PASSWORD)
+        val memberToken = loginToken("nadia@kelotra.local", TestFixture.DEV_PASSWORD)
+
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/reports/dashboard").status)
+        assertEquals(HttpStatusCode.Forbidden, client.get("/api/v1/reports/dashboard") { bearer(memberToken) }.status)
+
+        createBorrowing(
+            body = borrowingJson(
+                quantity = 2,
+                borrowDate = "2026-01-01",
+                dueDate = "2026-01-02",
+            ),
+        ).also { borrowingId ->
+            assertEquals(HttpStatusCode.OK, client.post("/api/v1/borrowings/$borrowingId/approve") { adminActor() }.status)
+        }
+
+        val dashboard = client.get("/api/v1/reports/dashboard") { bearer(adminToken) }
+        val body = dashboard.bodyAsText()
+
+        assertEquals(HttpStatusCode.OK, dashboard.status)
+        assertTrue(body.contains(""""totalAssets":12"""))
+        assertTrue(body.contains(""""availableAssets":6"""))
+        assertTrue(body.contains(""""pendingBorrowings":0"""))
+        assertTrue(body.contains(""""activeBorrowings":1"""))
+        assertTrue(body.contains(""""overdueBorrowings":1"""))
+        assertTrue(body.contains("recentActivities"))
+        assertTrue(body.contains("assetsByCategory"))
+    }
+
+    @Test
+    fun reportsInventoryRequiresAdminJwtAndIgnoresSoftDeletedAsset() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val adminToken = loginToken("admin@kelotra.local", TestFixture.DEV_PASSWORD)
+        val memberToken = loginToken("nadia@kelotra.local", TestFixture.DEV_PASSWORD)
+
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/reports/inventory").status)
+        assertEquals(HttpStatusCode.Forbidden, client.get("/api/v1/reports/inventory") { bearer(memberToken) }.status)
+
+        val beforeDelete = client.get("/api/v1/reports/inventory") { bearer(adminToken) }
+        assertEquals(HttpStatusCode.OK, beforeDelete.status)
+        assertTrue(beforeDelete.bodyAsText().contains(""""totalQuantity":12"""))
+
+        fixture.assets.softDeleteDirect(TestFixture.STAND_MIC_ASSET_ID)
+
+        val afterDelete = client.get("/api/v1/reports/inventory") { bearer(adminToken) }
+        val body = afterDelete.bodyAsText()
+        assertEquals(HttpStatusCode.OK, afterDelete.status)
+        assertTrue(body.contains("items"))
+        assertTrue(body.contains("summary"))
+        assertTrue(body.contains(""""totalQuantity":0"""))
+        assertTrue(body.contains(""""totalAssets":0"""))
+    }
+
+    @Test
+    fun corsPreflightAllowsAuthorizationAndContentType() = testApplication {
+        val fixture = TestFixture()
+        application { configureKelotraServer(fixture.dependencies()) }
+
+        val response = client.options("/api/v1/reports/dashboard") {
+            header(HttpHeaders.Origin, "http://localhost:8080")
+            header(HttpHeaders.AccessControlRequestMethod, "GET")
+            header(HttpHeaders.AccessControlRequestHeaders, "Authorization, Content-Type")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val headers = response.headers.toString()
+        assertTrue(headers.contains("Authorization", ignoreCase = true))
+        assertTrue(headers.contains("Content-Type", ignoreCase = true))
     }
 
     @Test
@@ -562,6 +648,7 @@ private class TestFixture {
     val categories = FakeCategoryRepository()
     val assets = FakeAssetRepository(categories)
     val borrowings = FakeBorrowingRepository()
+    val reports = FakeReportRepository(categories, assets, borrowings)
     val jwtSettings = JwtSettings(
         secret = TEST_JWT_SECRET,
         issuer = "kelotra-server-test",
@@ -588,9 +675,14 @@ private class TestFixture {
         )
         val notificationService = NotificationService(transactionRunner, notifications, users)
         val overdueService = OverdueService(borrowings)
+        val reportService = ReportService(transactionRunner, reports, activityLogs, overdueService)
         val config = ServerConfig(host = "0.0.0.0", port = 0, environment = environment)
         return ServerDependencies(
             config = config,
+            corsSettings = CorsSettings(
+                allowedOrigins = listOf("http://localhost:8080", "http://127.0.0.1:8080"),
+                allowCredentials = false,
+            ),
             dataSource = null,
             databaseHealthChecker = FakeDatabaseReadinessChecker,
             jwtService = jwtService,
@@ -608,6 +700,7 @@ private class TestFixture {
                 overdueService = overdueService,
             ),
             notificationService = notificationService,
+            reportService = reportService,
         )
     }
 
@@ -748,6 +841,9 @@ private class FakeCategoryRepository : CategoryRepository {
         return true
     }
 
+    fun activeCategories(): List<CategoryRecord> =
+        categories.values.filterNot { it.deleted }.map { it.record }
+
     private data class MutableCategory(val record: CategoryRecord, var deleted: Boolean = false)
 }
 
@@ -835,9 +931,16 @@ private class FakeAssetRepository(
     fun countActiveByCategory(categoryId: UUID): Int =
         assets.values.count { !it.deleted && it.record.categoryId == categoryId }
 
+    fun activeAssets(): List<AssetRecord> =
+        assets.values.filterNot { it.deleted }.map { it.record }
+
     fun available(assetId: UUID): Int = requireNotNull(assets[assetId]).record.availableQuantity
     fun total(assetId: UUID): Int = requireNotNull(assets[assetId]).record.totalQuantity
     fun condition(assetId: UUID): BackendAssetCondition = requireNotNull(assets[assetId]).record.condition
+
+    fun softDeleteDirect(assetId: UUID) {
+        requireNotNull(assets[assetId]).deleted = true
+    }
 
     private fun updateAsset(assetId: UUID, update: (AssetRecord) -> AssetRecord?): Boolean {
         val existing = assets[assetId]?.takeUnless { it.deleted } ?: return false
@@ -902,6 +1005,28 @@ private class FakeBorrowingRepository : BorrowingRepository {
 
     fun hasActiveForAsset(assetId: UUID): Boolean =
         borrowings.values.any { it.assetId == assetId && BorrowingStatusPolicy.isActive(it.requestStatus, it.borrowingStatus) }
+
+    fun pendingCount(): Int =
+        borrowings.values.count { it.requestStatus == BackendBorrowRequestStatus.PENDING }
+
+    fun activeCount(): Int =
+        borrowings.values.count {
+            it.requestStatus == BackendBorrowRequestStatus.APPROVED &&
+                it.borrowingStatus in setOf(
+                    BackendBorrowingStatus.BORROWED,
+                    BackendBorrowingStatus.RETURN_REQUESTED,
+                    BackendBorrowingStatus.OVERDUE,
+                )
+        }
+
+    fun overdueCount(): Int =
+        borrowings.values.count {
+            it.requestStatus == BackendBorrowRequestStatus.APPROVED &&
+                it.borrowingStatus == BackendBorrowingStatus.OVERDUE
+        }
+
+    fun pendingReturnCount(): Int =
+        returns.values.count { it.status == BackendReturnRequestStatus.PENDING }
 
     override suspend fun create(input: BorrowingInput, borrower: UserRecord): BorrowingRecord {
         val id = UUID.randomUUID()
@@ -1038,8 +1163,90 @@ private class FakeNotificationRepository : NotificationRepository {
         notifications.values.any { it.userId == userId && it.type == type }
 }
 
+private class FakeReportRepository(
+    private val categories: FakeCategoryRepository,
+    private val assets: FakeAssetRepository,
+    private val borrowings: FakeBorrowingRepository,
+) : ReportRepository {
+    override suspend fun totalAssetQuantity(): Int =
+        activeAssets().sumOf { it.totalQuantity }
+
+    override suspend fun availableAssetQuantity(): Int =
+        activeAssets().sumOf { it.availableQuantity }
+
+    override suspend fun borrowedAssetQuantity(): Int =
+        activeAssets().sumOf { (it.totalQuantity - it.availableQuantity).coerceAtLeast(0) }
+
+    override suspend fun damagedAssetQuantity(): Int =
+        activeAssets().filter { it.condition == BackendAssetCondition.DAMAGED }.sumOf { it.totalQuantity }
+
+    override suspend fun lostAssetQuantity(): Int =
+        activeAssets().filter { it.condition == BackendAssetCondition.LOST }.sumOf { it.totalQuantity }
+
+    override suspend fun activeCategoryCount(): Int =
+        categories.activeCategories().size
+
+    override suspend fun pendingBorrowingCount(): Int =
+        borrowings.pendingCount()
+
+    override suspend fun activeBorrowingCount(): Int =
+        borrowings.activeCount()
+
+    override suspend fun pendingReturnCount(): Int =
+        borrowings.pendingReturnCount()
+
+    override suspend fun overdueBorrowingCount(): Int =
+        borrowings.overdueCount()
+
+    override suspend fun assetsByCategory(query: InventoryReportQuery?): List<AssetsByCategoryRecord> =
+        categories.activeCategories()
+            .filter { query?.categoryId == null || it.id == query.categoryId }
+            .map { category ->
+                val categoryAssets = activeAssets()
+                    .filter { it.categoryId == category.id }
+                    .filter { query?.condition == null || it.condition == query.condition }
+                    .filter {
+                        when (query?.availability ?: BackendAssetAvailability.ALL) {
+                            BackendAssetAvailability.ALL -> true
+                            BackendAssetAvailability.AVAILABLE -> it.availableQuantity > 0
+                            BackendAssetAvailability.UNAVAILABLE -> it.availableQuantity == 0
+                        }
+                    }
+                categoryAssets.toCategoryRecord(category)
+            }
+            .sortedBy { it.categoryName.lowercase() }
+
+    override suspend fun inventorySummary(query: InventoryReportQuery): InventorySummaryRecord {
+        val rows = assetsByCategory(query)
+        return InventorySummaryRecord(
+            totalCategories = rows.size,
+            totalAssets = rows.sumOf { it.assetCount },
+            totalQuantity = rows.sumOf { it.totalQuantity },
+            availableQuantity = rows.sumOf { it.availableQuantity },
+            borrowedQuantity = rows.sumOf { it.borrowedQuantity },
+            damagedQuantity = rows.sumOf { it.damagedQuantity },
+            lostQuantity = rows.sumOf { it.lostQuantity },
+        )
+    }
+
+    private fun activeAssets(): List<AssetRecord> = assets.activeAssets()
+
+    private fun List<AssetRecord>.toCategoryRecord(category: CategoryRecord): AssetsByCategoryRecord =
+        AssetsByCategoryRecord(
+            categoryId = category.id,
+            categoryName = category.name,
+            assetCount = size,
+            totalQuantity = sumOf { it.totalQuantity },
+            availableQuantity = sumOf { it.availableQuantity },
+            borrowedQuantity = sumOf { (it.totalQuantity - it.availableQuantity).coerceAtLeast(0) },
+            damagedQuantity = filter { it.condition == BackendAssetCondition.DAMAGED }.sumOf { it.totalQuantity },
+            lostQuantity = filter { it.condition == BackendAssetCondition.LOST }.sumOf { it.totalQuantity },
+        )
+}
+
 private class FakeActivityLogRepository : ActivityLogRepository {
     private val entries = mutableListOf<BackendActivityType>()
+    private val records = mutableListOf<ActivityLogRecord>()
 
     override suspend fun create(
         actorId: UUID,
@@ -1049,7 +1256,24 @@ private class FakeActivityLogRepository : ActivityLogRepository {
         relatedBorrowingId: UUID?,
     ) {
         entries += type
+        records += ActivityLogRecord(
+            id = UUID.randomUUID(),
+            type = type,
+            description = description,
+            actorName = when (actorId) {
+                TestFixture.ADMIN_ID -> "Dimas Arya"
+                TestFixture.MEMBER_ID -> "Nadia Putri"
+                TestFixture.SECOND_MEMBER_ID -> "Raka Pratama"
+                else -> "User tidak aktif"
+            },
+            relatedAssetId = relatedAssetId,
+            relatedBorrowingId = relatedBorrowingId,
+            createdAt = NOW,
+        )
     }
+
+    override suspend fun findRecent(limit: Int): List<ActivityLogRecord> =
+        records.takeLast(limit).asReversed()
 
     fun has(type: BackendActivityType): Boolean = type in entries
 }

@@ -10,6 +10,7 @@ import com.kelotra.app.server.route.borrowingRoutes
 import com.kelotra.app.server.route.categoryRoutes
 import com.kelotra.app.server.route.healthRoutes
 import com.kelotra.app.server.route.notificationRoutes
+import com.kelotra.app.server.route.reportRoutes
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
@@ -28,7 +29,7 @@ fun Application.module() {
 }
 
 fun Application.configureKelotraServer(dependencies: ServerDependencies) {
-    configureServerPlugins(dependencies.jwtService)
+    configureServerPlugins(dependencies.config, dependencies.jwtService, dependencies.corsSettings)
 
     monitor.subscribe(ApplicationStopped) {
         dependencies.dataSource?.close()
@@ -44,5 +45,6 @@ fun Application.configureKelotraServer(dependencies: ServerDependencies) {
         assetRoutes(dependencies.actorProvider, dependencies.assetService)
         borrowingRoutes(dependencies.actorProvider, dependencies.borrowingService)
         notificationRoutes(dependencies.actorProvider, dependencies.notificationService)
+        reportRoutes(dependencies.actorProvider, dependencies.reportService)
     }
 }

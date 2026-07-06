@@ -1,6 +1,6 @@
 # Backend Setup Kelotra
 
-Dokumen ini menjelaskan setup backend Kelotra sampai Backend Phase 2C-1. Client Android/Web masih memakai local demo repository dan belum diarahkan ke API.
+Dokumen ini menjelaskan setup backend Kelotra sampai Backend Phase 2C-2. Client Android/Web masih memakai local demo repository dan belum diarahkan ke API.
 
 ## Status Modul Server
 
@@ -34,6 +34,8 @@ Modul `:server` adalah aplikasi Ktor JVM dengan Netty.
   - `POST /api/v1/borrowings/{id}/verify-return`
   - `GET /api/v1/notifications`
   - `POST /api/v1/notifications/{id}/read`
+  - `GET /api/v1/reports/dashboard`
+  - `GET /api/v1/reports/inventory`
 
 ## Dependency Server
 
@@ -45,12 +47,13 @@ Dependency baru hanya ditambahkan ke modul `:server`.
 - PostgreSQL JDBC 42.7.12: driver resmi PostgreSQL.
 - HikariCP 7.1.0: connection pool produksi yang umum dipakai di JVM.
 - Flyway Core dan Flyway PostgreSQL 12.10.0: migration runner saat server startup.
+- Ktor CORS 3.5.0: plugin resmi Ktor untuk mengizinkan browser Web memanggil API dengan header Authorization.
 - Ktor Auth dan Ktor Auth JWT 3.5.0: authentication plugin resmi Ktor, versi sama dengan Ktor server.
 - jBCrypt 0.4: BCrypt password verification di JVM.
 
 Kelotra memilih Exposed dibanding jOOQ untuk phase ini karena lebih sederhana untuk portofolio mahasiswa, mudah dipahami pada project Kotlin/Ktor, tidak membutuhkan code generation, dan cukup untuk CRUD serta transaksi stok pada Phase 2B.
 
-Phase 2C-1 hanya menambahkan dependency server untuk authentication. Tidak ada dependency client KMP yang ditambahkan.
+Phase 2C-2 hanya menambahkan dependency server untuk CORS. Tidak ada dependency client KMP yang ditambahkan.
 
 ## Environment
 
@@ -78,6 +81,8 @@ Variable utama:
 - `JWT_AUDIENCE`
 - `JWT_REALM`
 - `JWT_EXPIRES_IN_MINUTES`
+- `CORS_ALLOWED_ORIGINS`
+- `CORS_ALLOW_CREDENTIALS`
 
 `JWT_SECRET` wajib minimal 32 karakter. Jangan memakai secret production yang sama dengan development.
 
@@ -86,6 +91,15 @@ Contoh membuat secret lokal PowerShell:
 ```powershell
 [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
 ```
+
+`CORS_ALLOWED_ORIGINS` adalah list comma-separated. Untuk Web development lokal:
+
+```text
+CORS_ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080,http://localhost:8081,http://127.0.0.1:8081
+CORS_ALLOW_CREDENTIALS=false
+```
+
+Android native tidak membutuhkan CORS, tetapi Web browser membutuhkannya saat memanggil API lintas origin. Jangan gunakan wildcard `*` untuk production.
 
 ## Menjalankan PostgreSQL Lokal
 
@@ -193,6 +207,23 @@ Gunakan `$headers` untuk endpoint protected:
 
 ```powershell
 Invoke-RestMethod "$base/api/v1/categories" -Headers $headers
+Invoke-RestMethod "$base/api/v1/reports/dashboard" -Headers $headers
+Invoke-RestMethod "$base/api/v1/reports/inventory" -Headers $headers
+```
+
+Member tidak boleh mengakses Reports API dan akan mendapat `403`.
+
+Contoh preflight CORS:
+
+```powershell
+Invoke-WebRequest "$base/api/v1/reports/dashboard" `
+  -Method OPTIONS `
+  -Headers @{
+    Origin = "http://localhost:8080"
+    "Access-Control-Request-Method" = "GET"
+    "Access-Control-Request-Headers" = "Authorization, Content-Type"
+  } `
+  -UseBasicParsing
 ```
 
 ## Development Actor Fallback
@@ -252,7 +283,7 @@ Invoke-WebRequest "$base/api/v1/borrowings?page=1&pageSize=2" -Headers $adminHea
 Invoke-WebRequest "$base/api/v1/notifications?page=1&pageSize=2" -Headers $memberHeaders -UseBasicParsing
 ```
 
-Workflow yang perlu tetap lolos setelah Phase 2C-1:
+Workflow yang perlu tetap lolos setelah Phase 2C-2:
 
 - Member membuat borrowing baru: status `PENDING`, stok belum berkurang.
 - Duplicate borrowing aktif untuk aset dan member yang sama mengembalikan `409 ACTIVE_BORROWING_EXISTS`.

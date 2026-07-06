@@ -1,8 +1,13 @@
 package com.kelotra.app.server.dto
 
 import com.kelotra.app.server.model.AssetRecord
+import com.kelotra.app.server.model.ActivityLogRecord
+import com.kelotra.app.server.model.AssetsByCategoryRecord
 import com.kelotra.app.server.model.BorrowingRecord
 import com.kelotra.app.server.model.CategoryRecord
+import com.kelotra.app.server.model.DashboardReportRecord
+import com.kelotra.app.server.model.InventoryReportRecord
+import com.kelotra.app.server.model.InventorySummaryRecord
 import com.kelotra.app.server.model.NotificationRecord
 import com.kelotra.app.server.model.PagedResult
 import com.kelotra.app.server.model.ReturnRequestRecord
@@ -89,6 +94,73 @@ fun NotificationRecord.toResponseDto(): NotificationResponseDto =
         relatedBorrowingId = relatedBorrowingId?.toString(),
         readAt = readAt,
         createdAt = createdAt,
+    )
+
+fun DashboardReportRecord.toResponseDto(): DashboardReportResponseDto =
+    DashboardReportResponseDto(
+        totalAssets = totalAssets,
+        availableAssets = availableAssets,
+        borrowedAssets = borrowedAssets,
+        damagedAssets = damagedAssets,
+        lostAssets = lostAssets,
+        pendingBorrowings = pendingBorrowings,
+        activeBorrowings = activeBorrowings,
+        pendingReturns = pendingReturns,
+        overdueBorrowings = overdueBorrowings,
+        totalCategories = totalCategories,
+        recentActivities = recentActivities.map { it.toResponseDto() },
+        assetsByCategory = assetsByCategory.map { it.toAssetsByCategoryResponseDto() },
+    )
+
+fun ActivityLogRecord.toResponseDto(): ActivityLogResponseDto =
+    ActivityLogResponseDto(
+        id = id.toString(),
+        type = type.name,
+        description = description,
+        actorName = actorName,
+        relatedAssetId = relatedAssetId?.toString(),
+        relatedBorrowingId = relatedBorrowingId?.toString(),
+        createdAt = createdAt,
+    )
+
+fun AssetsByCategoryRecord.toAssetsByCategoryResponseDto(): AssetsByCategoryResponseDto =
+    AssetsByCategoryResponseDto(
+        categoryId = categoryId.toString(),
+        categoryName = categoryName,
+        totalQuantity = totalQuantity,
+        availableQuantity = availableQuantity,
+        borrowedQuantity = borrowedQuantity,
+        damagedQuantity = damagedQuantity,
+        lostQuantity = lostQuantity,
+    )
+
+fun InventoryReportRecord.toResponseDto(): InventoryReportResponseDto =
+    InventoryReportResponseDto(
+        items = items.map { it.toInventoryCategoryResponseDto() },
+        summary = summary.toResponseDto(),
+    )
+
+fun AssetsByCategoryRecord.toInventoryCategoryResponseDto(): InventoryCategoryResponseDto =
+    InventoryCategoryResponseDto(
+        categoryId = categoryId.toString(),
+        categoryName = categoryName,
+        assetCount = assetCount,
+        totalQuantity = totalQuantity,
+        availableQuantity = availableQuantity,
+        borrowedQuantity = borrowedQuantity,
+        damagedQuantity = damagedQuantity,
+        lostQuantity = lostQuantity,
+    )
+
+fun InventorySummaryRecord.toResponseDto(): InventorySummaryResponseDto =
+    InventorySummaryResponseDto(
+        totalCategories = totalCategories,
+        totalAssets = totalAssets,
+        totalQuantity = totalQuantity,
+        availableQuantity = availableQuantity,
+        borrowedQuantity = borrowedQuantity,
+        damagedQuantity = damagedQuantity,
+        lostQuantity = lostQuantity,
     )
 
 fun <T, R> PagedResult<T>.toResponseDto(mapper: (T) -> R): PagedResponseDto<R> {

@@ -14,6 +14,7 @@ import com.kelotra.app.server.repository.PostgresAssetRepository
 import com.kelotra.app.server.repository.PostgresBorrowingRepository
 import com.kelotra.app.server.repository.PostgresCategoryRepository
 import com.kelotra.app.server.repository.PostgresNotificationRepository
+import com.kelotra.app.server.repository.PostgresReportRepository
 import com.kelotra.app.server.repository.PostgresUserRepository
 import com.kelotra.app.server.service.ActivityLogService
 import com.kelotra.app.server.service.AuthService
@@ -22,11 +23,13 @@ import com.kelotra.app.server.service.BorrowingService
 import com.kelotra.app.server.service.CategoryService
 import com.kelotra.app.server.service.NotificationService
 import com.kelotra.app.server.service.OverdueService
+import com.kelotra.app.server.service.ReportService
 import com.zaxxer.hikari.HikariDataSource
 import io.ktor.server.application.Application
 
 data class ServerDependencies(
     val config: ServerConfig,
+    val corsSettings: CorsSettings,
     val dataSource: HikariDataSource?,
     val databaseHealthChecker: DatabaseReadinessChecker?,
     val jwtService: JwtService,
@@ -36,10 +39,12 @@ data class ServerDependencies(
     val assetService: AssetService,
     val borrowingService: BorrowingService,
     val notificationService: NotificationService,
+    val reportService: ReportService,
 )
 
 fun Application.createProductionDependencies(): ServerDependencies {
     val config = ServerConfig.fromEnvironment()
+    val corsSettings = CorsSettings.fromEnvironment(config)
     val jwtService = JwtService(JwtSettings.fromEnvironment(config))
     val databaseSettings = DatabaseSettings.fromEnvironment()
     val dataSource = DatabaseFactory.createDataSource(databaseSettings)
@@ -53,6 +58,7 @@ fun Application.createProductionDependencies(): ServerDependencies {
     val assetRepository = PostgresAssetRepository()
     val borrowingRepository = PostgresBorrowingRepository()
     val notificationRepository = PostgresNotificationRepository()
+    val reportRepository = PostgresReportRepository()
     val activityLogRepository = PostgresActivityLogRepository()
     val activityLogService = ActivityLogService(activityLogRepository)
     val authService = AuthService(
@@ -64,9 +70,16 @@ fun Application.createProductionDependencies(): ServerDependencies {
     )
     val notificationService = NotificationService(transactionRunner, notificationRepository, userRepository)
     val overdueService = OverdueService(borrowingRepository)
+    val reportService = ReportService(
+        transactionRunner = transactionRunner,
+        reportRepository = reportRepository,
+        activityLogRepository = activityLogRepository,
+        overdueService = overdueService,
+    )
 
     return ServerDependencies(
         config = config,
+        corsSettings = corsSettings,
         dataSource = dataSource,
         databaseHealthChecker = DatabaseHealthChecker(dataSource),
         jwtService = jwtService,
@@ -84,5 +97,6 @@ fun Application.createProductionDependencies(): ServerDependencies {
             overdueService = overdueService,
         ),
         notificationService = notificationService,
+        reportService = reportService,
     )
 }
