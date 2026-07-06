@@ -5,7 +5,13 @@ data class DatabaseSettings(
     val port: Int,
     val database: String,
     val user: String,
+    val password: String,
+    val poolSize: Int = 10,
+    val migrationLocation: String = DEFAULT_MIGRATION_LOCATION,
 ) {
+    val jdbcUrl: String
+        get() = "jdbc:postgresql://$host:$port/$database"
+
     companion object {
         fun fromEnvironment(): DatabaseSettings =
             DatabaseSettings(
@@ -13,6 +19,10 @@ data class DatabaseSettings(
                 port = System.getenv("POSTGRES_PORT")?.toIntOrNull() ?: 5432,
                 database = System.getenv("POSTGRES_DB") ?: "kelotra_dev",
                 user = System.getenv("POSTGRES_USER") ?: "kelotra",
+                password = System.getenv("POSTGRES_PASSWORD") ?: "",
+                poolSize = System.getenv("POSTGRES_POOL_SIZE")?.toIntOrNull() ?: 10,
             )
+
+        const val DEFAULT_MIGRATION_LOCATION = "classpath:migrations"
     }
 }

@@ -1,6 +1,11 @@
 package com.kelotra.app
 
 import com.kelotra.app.server.config.ServerConfig
+import com.kelotra.app.server.config.ServerDependencies
+import com.kelotra.app.server.config.configureServerPlugins
+import com.kelotra.app.server.config.createProductionDependencies
+import com.kelotra.app.server.route.assetRoutes
+import com.kelotra.app.server.route.categoryRoutes
 import com.kelotra.app.server.route.healthRoutes
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
@@ -15,10 +20,23 @@ fun main() {
 }
 
 fun Application.module() {
+    val dependencies = createProductionDependencies()
+    configureKelotraServer(dependencies)
+}
+
+fun Application.configureKelotraServer(dependencies: ServerDependencies) {
+    configureServerPlugins()
+
+    monitor.subscribe(ApplicationStopped) {
+        dependencies.dataSource?.close()
+    }
+
     routing {
         get("/") {
             call.respondText(sayHello("Ktor"))
         }
-        healthRoutes()
+        healthRoutes(dependencies.databaseHealthChecker)
+        categoryRoutes(dependencies.actorProvider, dependencies.categoryService)
+        assetRoutes(dependencies.actorProvider, dependencies.assetService)
     }
 }

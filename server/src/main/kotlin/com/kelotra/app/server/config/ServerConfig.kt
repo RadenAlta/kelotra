@@ -5,6 +5,9 @@ data class ServerConfig(
     val port: Int,
     val environment: String,
 ) {
+    val isDevelopment: Boolean
+        get() = environment.equals("development", ignoreCase = true)
+
     companion object {
         fun fromEnvironment(): ServerConfig =
             ServerConfig(

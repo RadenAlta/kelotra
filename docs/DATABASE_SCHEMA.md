@@ -1,18 +1,49 @@
 # Database Schema Kelotra
 
-Schema awal berada di:
+Target database: PostgreSQL.
+
+Sumber file migration:
 
 ```text
-server/db/migrations/001_initial_schema.sql
+server/db/migrations
 ```
 
-Target database: PostgreSQL.
+Lokasi runtime Flyway:
+
+```text
+classpath:migrations
+```
+
+Server menjalankan migration otomatis lewat Flyway saat startup. Gradle mengemas file SQL dari `server/db/migrations` ke classpath `migrations/`, sehingga Flyway tidak bergantung pada working directory. Docker Compose tidak menjalankan migration dari `docker-entrypoint-initdb.d`, sehingga sumber migration aktif hanya satu.
+
+## Migration
+
+- `001_initial_schema.sql`: schema awal users, categories, assets, borrowings, return requests, notifications, dan activity logs.
+- `002_borrowing_lifecycle_mvp.sql`: menyesuaikan lifecycle borrowing MVP dengan `borrowing_status` nullable.
+
+Jika database development sudah pernah dibuat melalui Docker init sebelum Flyway aktif, Flyway memakai baseline version `1`, lalu menjalankan migration setelahnya.
+
+Untuk menambah migration baru, buat file SQL baru di `server/db/migrations` dengan version berikutnya, misalnya:
+
+```text
+003_add_borrowing_indexes.sql
+```
+
+Jika schema lokal sudah berada di version tertentu, jangan membuat ulang migration lama. Jalankan server dengan migration terbaru tersedia; Flyway akan membaca `flyway_schema_history` dan menjalankan hanya version yang belum terpasang.
+
+Cara cek Flyway history:
+
+```powershell
+$db = (Select-String -Path .env -Pattern '^POSTGRES_DB=').Line.Split('=',2)[1]
+$user = (Select-String -Path .env -Pattern '^POSTGRES_USER=').Line.Split('=',2)[1]
+docker exec kelotra-postgres psql -U $user -d $db -c "select installed_rank, version, description, success from flyway_schema_history order by installed_rank;"
+```
 
 ## Extension dan Enum
 
 Migration mengaktifkan `pgcrypto` untuk `gen_random_uuid()`.
 
-Enum yang dibuat:
+Enum:
 
 - `user_role`: `ADMIN`, `MEMBER`
 - `asset_condition`: `GOOD`, `DAMAGED`, `LOST`
@@ -22,9 +53,7 @@ Enum yang dibuat:
 - `notification_type`
 - `activity_type`
 
-## Tabel
-
-### users
+## users
 
 Menyimpan akun Admin dan Member.
 
@@ -33,16 +62,18 @@ Kolom penting:
 - `id UUID PRIMARY KEY`
 - `name`
 - `email UNIQUE`
-- `password_hash` nullable untuk phase berikutnya
+- `password_hash`
 - `role user_role`
 - `unit`
 - `contact`
 - `is_active`
+- `created_at`
+- `updated_at`
 - `deleted_at`
 
-Catatan: Phase 1 belum mengimplementasikan login JWT, sehingga `password_hash` belum wajib.
+Phase 2A belum memakai login JWT. Development actor mengambil user dari tabel ini berdasarkan header `X-Kelotra-Dev-User-Id`.
 
-### asset_categories
+## asset_categories
 
 Menyimpan kategori aset.
 
@@ -54,13 +85,21 @@ Kolom penting:
 - `icon_name`
 - `created_by`
 - `updated_by`
+- `created_at`
+- `updated_at`
 - `deleted_at`
 
 Index:
 
-- Unique active category name via `lower(name)` saat `deleted_at IS NULL`.
+```sql
+CREATE UNIQUE INDEX uq_asset_categories_active_name
+    ON asset_categories (lower(name))
+    WHERE deleted_at IS NULL;
+```
 
-### assets
+Nama kategori aktif unik case-insensitive. Kategori memakai soft delete.
+
+## assets
 
 Menyimpan data aset inventaris.
 
@@ -75,16 +114,28 @@ Kolom penting:
 - `condition`
 - `location`
 - `description`
+- `created_by`
+- `updated_by`
+- `created_at`
+- `updated_at`
 - `deleted_at`
 
-Constraint penting:
+Constraint:
 
 - `total_quantity > 0`
 - `available_quantity >= 0`
 - `available_quantity <= total_quantity`
 - `asset_code` unik
 
-### borrowings
+Index:
+
+- `idx_assets_category_id`
+- `idx_assets_condition`
+- `idx_assets_deleted_at`
+
+Phase 2A memakai soft delete untuk aset. Pengecekan borrowing aktif belum dipakai untuk memblokir delete karena Borrowing API belum aktif, tetapi method repository sudah disiapkan.
+
+## borrowings
 
 Menyimpan pengajuan dan status peminjaman.
 
@@ -100,35 +151,40 @@ Kolom penting:
 - `due_date`
 - `request_status`
 - `borrowing_status`
+- `notes`
 - `rejection_reason`
 - `approved_by`
+- `approved_at`
 - `rejected_by`
+- `rejected_at`
 
-Constraint penting:
+Constraint:
 
 - `quantity > 0`
 - `due_date >= borrow_date`
 
-Index penting:
+Lifecycle MVP:
 
-- Asset
-- Borrower
-- Request status
-- Borrowing status
-- Due date
+| Event | request_status | borrowing_status |
+| --- | --- | --- |
+| Member mengirim pengajuan | `PENDING` | `null` |
+| Admin menyetujui | `APPROVED` | `BORROWED` |
+| Admin menolak | `REJECTED` | `null` |
+| Member mengajukan pengembalian | `APPROVED` | `RETURN_REQUESTED` |
+| Admin verifikasi pengembalian | `APPROVED` | `RETURNED` |
+| Lewat due date dan belum kembali | `APPROVED` | `OVERDUE` |
 
-Ada unique partial index untuk mencegah user yang sama memiliki peminjaman aktif pada aset yang sama:
+Index:
 
-```sql
-uq_borrowings_active_asset_per_borrower
-```
+- `idx_borrowings_asset_id`
+- `idx_borrowings_borrower_id`
+- `idx_borrowings_request_status`
+- `idx_borrowings_borrowing_status`
+- `idx_borrowings_due_date`
 
-Status aktif:
+Partial unique index `uq_borrowings_active_asset_per_borrower` disiapkan untuk mencegah user yang sama memiliki peminjaman aktif pada aset yang sama. Phase 2B perlu mengevaluasi ulang index ini setelah lifecycle nullable diterapkan.
 
-- `PENDING`
-- `APPROVED` dengan `BORROWED`, `RETURN_REQUESTED`, atau `OVERDUE`
-
-### return_requests
+## return_requests
 
 Menyimpan pengajuan pengembalian.
 
@@ -139,20 +195,28 @@ Kolom penting:
 - `return_date`
 - `returned_quantity`
 - `return_condition`
+- `notes`
 - `status`
 - `verified_by`
+- `verified_at`
 - `accepted_quantity`
 - `final_condition`
 - `verification_notes`
 
-Constraint penting:
+Constraint:
 
 - `returned_quantity > 0`
 - `accepted_quantity IS NULL OR accepted_quantity > 0`
 
-Ada unique partial index agar satu borrowing hanya punya satu return request pending.
+Keterbatasan MVP Phase 2B:
 
-### notifications
+- Pengembalian parsial belum didukung.
+- `returned_quantity` harus sama dengan `borrowings.quantity`.
+- `accepted_quantity` harus sama dengan `borrowings.quantity`.
+- Semua unit pada satu pengembalian memakai satu `final_condition`.
+- Aturan kesamaan quantity ini akan ditegakkan di service Phase 2B, bukan di constraint SQL, karena membutuhkan perbandingan dengan row borrowing.
+
+## notifications
 
 Menyimpan notifikasi per user.
 
@@ -165,10 +229,11 @@ Kolom penting:
 - `related_asset_id`
 - `related_borrowing_id`
 - `read_at`
+- `created_at`
 
-### activity_logs
+## activity_logs
 
-Menyimpan riwayat aktivitas Admin/Member.
+Menyimpan riwayat aktivitas.
 
 Kolom penting:
 
@@ -180,33 +245,28 @@ Kolom penting:
 - `metadata JSONB`
 - `created_at`
 
-Tabel ini dirancang untuk audit UI dan laporan aktivitas.
+Phase 2A mencatat activity log untuk:
 
-## Relasi Penting
-
-- `assets.category_id -> asset_categories.id`
-- `borrowings.asset_id -> assets.id`
-- `borrowings.borrower_id -> users.id`
-- `return_requests.borrowing_id -> borrowings.id`
-- `notifications.user_id -> users.id`
-- `activity_logs.actor_user_id -> users.id`
+- `CATEGORY_CREATED`
+- `CATEGORY_UPDATED`
+- `CATEGORY_DELETED`
+- `ASSET_CREATED`
+- `ASSET_UPDATED`
+- `ASSET_DELETED`
 
 ## Soft Delete vs Hard Delete
 
-Phase 1 memilih soft delete untuk `assets`, `asset_categories`, dan `users` melalui kolom `deleted_at`.
+Kelotra memakai soft delete untuk `assets`, `asset_categories`, dan `users` melalui kolom `deleted_at`.
 
 Alasan:
 
 - Peminjaman lama tetap bisa diaudit.
 - Activity log tidak kehilangan konteks.
-- Aset/kategori yang pernah dipakai tidak hilang dari riwayat.
-- Lebih aman untuk organisasi karena data inventaris biasanya perlu jejak perubahan.
+- Aset dan kategori yang pernah dipakai tidak hilang dari riwayat.
+- Lebih aman untuk organisasi karena inventaris membutuhkan jejak perubahan.
 
-Hard delete tetap bisa dipakai untuk data transaksional tertentu pada development, tetapi untuk production sebaiknya dibatasi.
+Aturan:
 
-Aturan yang disarankan:
-
-- Aset dengan borrowing aktif tidak boleh dihapus.
-- Kategori dengan aset aktif tidak boleh dihapus.
-- Delete pada aset/kategori production mengisi `deleted_at`, bukan menghapus row.
 - Query list default harus menambahkan filter `deleted_at IS NULL`.
+- Kategori yang masih dipakai aset aktif tidak boleh dihapus.
+- Aset memakai soft delete; pengecekan borrowing aktif akan ditegakkan pada Phase 2B.
