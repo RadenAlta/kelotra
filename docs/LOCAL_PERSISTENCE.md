@@ -55,14 +55,21 @@ Interface persistence lokal dibuat sederhana agar nanti dapat diganti atau dilap
 
 ## 4. Session API Remote
 
-Client Phase 2C-3 menambahkan `ApiSessionStorage` untuk token/session backend.
+Client Phase 2C-3 menambahkan `ApiSessionStorage` untuk token/session backend. Client Phase 2C-4 mulai memakai storage ini pada mode **Server API** untuk login, session restore, dan logout API.
 
 Session API sengaja dipisahkan dari snapshot demo lokal:
 
 - key Web/Wasm remote: `kelotra.remote.session.v1`;
 - key demo Web tetap: `kelotra.demo.state.v1`;
-- logout server mode nantinya hanya menghapus session/token API;
+- logout server mode hanya menghapus session/token API;
 - reset data demo tetap hanya membersihkan data local demo;
 - password dan JWT secret tidak pernah disimpan di persistence client.
 
-Default aplikasi masih `LOCAL_DEMO`, sehingga local persistence tetap berjalan tanpa backend.
+Saat startup, user dapat memilih **Local Demo** atau **Server API**:
+
+- Local Demo memakai `InMemoryInventoryRepository` dan local persistence demo.
+- Server API memakai backend untuk read-only data dan tidak menulis data server ke localStorage demo.
+- Logout Local Demo tidak menyentuh session API.
+- Logout Server API tidak menjalankan reset demo dan tidak menghapus snapshot demo lokal.
+
+Default container masih `LOCAL_DEMO`, sehingga local persistence tetap bisa berjalan tanpa backend.

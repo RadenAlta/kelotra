@@ -108,6 +108,14 @@ Update Client Phase 2C-3:
 - Default aplikasi tetap `LOCAL_DEMO`; remote API container tersedia lazy dan belum mengganti UI/repository demo.
 - Detail phase ada di `docs/CLIENT_API_FOUNDATION.md`.
 
+Update Client Phase 2C-4:
+
+- Startup UI sekarang memiliki pilihan **Local Demo** dan **Server API**.
+- Local Demo tetap memakai role selector, `InMemoryInventoryRepository`, dan local persistence demo.
+- Server API memakai login backend, session restore, role routing backend, dan layar read-only remote.
+- Mutation remote belum diaktifkan; CRUD, approval, reject, return request, dan verify return tetap tidak diarahkan ke API.
+- Detail phase ada di `docs/CLIENT_REMOTE_READONLY.md`.
+
 Jika nanti Kelotra membutuhkan dependensi tambahan, setiap kandidat perlu
 dijelaskan alasan dan kompatibilitasnya, misalnya:
 
@@ -346,6 +354,7 @@ Fitur lanjutan:
 - Tambahkan serialization setelah format API diputuskan.
 - Hubungkan client ke server lewat repository remote.
 - Tambahkan auth sederhana dan role awal.
+- Jalankan integrasi client secara bertahap: read-only lebih dulu, lalu mutation kecil per workflow.
 
 ### Tahap 4 - Persistence dan Offline
 

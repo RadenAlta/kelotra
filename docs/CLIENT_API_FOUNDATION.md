@@ -17,13 +17,17 @@ Yang sudah disiapkan:
 - Remote data source/repository untuk Categories, Assets, Borrowings, Notifications, dan Reports.
 - `ApiResult` dan `ApiError` untuk popup UI nanti.
 - Unit test dengan Ktor MockEngine.
+- Mode chooser Local Demo vs Server API.
+- Login UI Server API, session restore, role routing backend, dan logout API.
+- Layar read-only Server API untuk dashboard, aset, kategori, peminjaman, pengembalian, riwayat, laporan, notifikasi, dan profil.
 
 Yang belum dilakukan:
 
-- UI belum diarahkan ke remote repository.
-- Role selector/login demo belum diganti menjadi login API.
 - Mutation workflow remote belum dihubungkan ke screen.
 - Server API belum menjadi mode default.
+- Offline cache, polling, dan sinkronisasi background belum dibuat.
+
+Detail Phase 2C-4 ada di `docs/CLIENT_REMOTE_READONLY.md`.
 
 ## Target Aktif
 
@@ -117,6 +121,8 @@ val remoteApi: KelotraRemoteApiContainer by lazy { ... }
 ```
 
 Karena lazy, local demo tetap bisa berjalan tanpa server hidup. Tidak ada screen yang otomatis memakai API pada phase ini.
+
+Update Client Phase 2C-4: UI sekarang menampilkan pilihan mode saat startup. Local Demo tetap memakai `InMemoryInventoryRepository`, sedangkan Server API memakai `KelotraRemoteApiContainer` untuk login dan read-only data. Dua mode ini tidak saling menyimpan data.
 
 ## API Environment dan Base URL
 
@@ -228,6 +234,7 @@ Jalankan Web setelah backend hidup:
 ```
 
 Phase ini belum mengarahkan UI Web ke API, tetapi CORS backend sudah siap untuk origin development.
+Pada Client Phase 2C-4, pilih **Server API** di startup screen untuk memakai login API dan layar read-only remote.
 
 ## Cara Menjalankan Backend dan Android Emulator
 
@@ -261,26 +268,32 @@ Coverage test:
 - login tidak mengirim Authorization.
 - protected request mengirim Bearer token.
 - logout membersihkan session.
+- logout Server API tidak membersihkan role Local Demo.
 - categories dan assets dipetakan ke domain.
+- dashboard, borrowings, dan notifications remote dapat dibaca melalui repository read-only.
 - base URL bisa dioverride.
 - kode error backend dipetakan ke tipe error spesifik.
+- error login/session dipetakan ke popup user-facing.
+- role backend diarahkan ke start destination Admin atau Member.
+- session expired saat restore membersihkan session API.
 - local demo mode tidak membutuhkan server.
 - token/password tidak muncul pada `toString()`.
 
 ## Keterbatasan Phase Ini
 
-- UI utama masih memakai `InMemoryInventoryRepository`.
-- Tidak ada tombol switching mode di UI.
-- Tidak ada sinkronisasi data remote ke local state.
+- Local Demo masih memakai `InMemoryInventoryRepository` dan local persistence.
+- Server API mode hanya read-only untuk data utama.
+- Tidak ada sinkronisasi data remote ke local demo state.
 - Mutation API belum dipakai oleh screen.
+- Tombol CRUD/approval/return server belum aktif pada remote mode.
 - Borrowing repository remote masih mengekspos DTO backend untuk read-only foundation karena model UI lokal saat ini tidak mewakili `borrowingStatus = null` pada pending/rejected backend response.
 
 ## Tahap Berikutnya
 
 Urutan aman Client Phase berikutnya:
 
-1. Tambahkan screen login API terpisah di balik flag internal, tanpa menghapus role selector demo.
-2. Tambahkan mode switch bootstrap internal `LOCAL_DEMO` vs `SERVER_API`.
-3. Integrasikan read-only dashboard, categories, assets, dan reports ke remote mode.
-4. Tambahkan session-expired handling untuk `TokenExpired`, `TokenInvalid`, dan `UserInactive`.
-5. Baru setelah read-only stabil, integrasikan mutation workflow peminjaman/pengembalian.
+1. Tambahkan pengaturan base URL yang bisa diubah aman untuk device fisik.
+2. Integrasikan mutation remote secara bertahap, mulai dari pengajuan peminjaman Member.
+3. Tambahkan approval/reject Admin setelah submit borrowing stabil.
+4. Tambahkan return request dan verify return remote.
+5. Baru setelah mutation stabil, evaluasi cache/offline sync.
