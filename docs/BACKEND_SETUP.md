@@ -305,3 +305,15 @@ Workflow yang perlu tetap lolos setelah Phase 2C-2:
 - JWT secret wajib dari environment dan tidak dilog.
 - Header actor development hanya fallback untuk `APP_ENV=development`.
 - Refresh token, password reset, dan integrasi client belum dibuat.
+
+## Catatan Client API Foundation
+
+Client Phase 2C-3 menambahkan fondasi Ktor Client di `:app:shared`, tetapi default aplikasi tetap `LOCAL_DEMO`.
+
+Base URL development client:
+
+- Web/Desktop/iOS simulator: `http://127.0.0.1:8091`
+- Android emulator: `http://10.0.2.2:8091`
+- Android/iOS device fisik: gunakan override ke IP LAN laptop, misalnya `http://192.168.x.x:8091`
+
+Detail dependency, session storage, error mapping, dan batasan phase ini ada di `docs/CLIENT_API_FOUNDATION.md`.

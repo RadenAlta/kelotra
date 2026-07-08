@@ -52,3 +52,17 @@ Backend nantinya bertanggung jawab untuk:
 - menyediakan backup, migrasi data, dan integrasi laporan.
 
 Interface persistence lokal dibuat sederhana agar nanti dapat diganti atau dilapisi repository API tanpa mengunci arsitektur ke `localStorage`.
+
+## 4. Session API Remote
+
+Client Phase 2C-3 menambahkan `ApiSessionStorage` untuk token/session backend.
+
+Session API sengaja dipisahkan dari snapshot demo lokal:
+
+- key Web/Wasm remote: `kelotra.remote.session.v1`;
+- key demo Web tetap: `kelotra.demo.state.v1`;
+- logout server mode nantinya hanya menghapus session/token API;
+- reset data demo tetap hanya membersihkan data local demo;
+- password dan JWT secret tidak pernah disimpan di persistence client.
+
+Default aplikasi masih `LOCAL_DEMO`, sehingga local persistence tetap berjalan tanpa backend.

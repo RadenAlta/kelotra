@@ -21,12 +21,12 @@ private object BrowserKelotraPersistence : KelotraPersistence {
 
 @Suppress("UNUSED_PARAMETER")
 private fun localStorageGetItem(key: String): String? =
-    js("globalThis.localStorage?.getItem(key) ?? null")
+    js("typeof globalThis !== 'undefined' && globalThis.localStorage ? globalThis.localStorage.getItem(key) : null")
 
 @Suppress("UNUSED_PARAMETER")
 private fun localStorageSetItem(key: String, value: String): Unit =
-    js("globalThis.localStorage?.setItem(key, value)")
+    js("if (typeof globalThis !== 'undefined' && globalThis.localStorage) { globalThis.localStorage.setItem(key, value); }")
 
 @Suppress("UNUSED_PARAMETER")
 private fun localStorageRemoveItem(key: String): Unit =
-    js("globalThis.localStorage?.removeItem(key)")
+    js("if (typeof globalThis !== 'undefined' && globalThis.localStorage) { globalThis.localStorage.removeItem(key); }")

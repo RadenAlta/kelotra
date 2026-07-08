@@ -99,7 +99,14 @@ Dependensi per area:
 - `core`: belum memiliki dependensi production tambahan.
 - `server`: Ktor server core, Ktor Netty, Logback, dan test host Ktor.
 
-Tidak ada dependensi baru yang ditambahkan dalam tahap dokumentasi ini.
+Pada tahap dokumentasi awal tidak ada dependensi baru yang ditambahkan.
+
+Update Client Phase 2C-3:
+
+- `:app:shared` sekarang memiliki fondasi Remote API berbasis Ktor Client dan `kotlinx.serialization`.
+- Dependency baru hanya berada pada client shared/version catalog: Ktor Client core, content negotiation, engine Android/JVM/iOS/JS, MockEngine test, serialization plugin, serialization JSON, dan coroutines test.
+- Default aplikasi tetap `LOCAL_DEMO`; remote API container tersedia lazy dan belum mengganti UI/repository demo.
+- Detail phase ada di `docs/CLIENT_API_FOUNDATION.md`.
 
 Jika nanti Kelotra membutuhkan dependensi tambahan, setiap kandidat perlu
 dijelaskan alasan dan kompatibilitasnya, misalnya:
