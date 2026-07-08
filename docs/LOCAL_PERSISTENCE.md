@@ -68,8 +68,9 @@ Session API sengaja dipisahkan dari snapshot demo lokal:
 Saat startup, user dapat memilih **Local Demo** atau **Server API**:
 
 - Local Demo memakai `InMemoryInventoryRepository` dan local persistence demo.
-- Server API memakai backend untuk read-only data dan tidak menulis data server ke localStorage demo.
+- Server API memakai backend untuk read dan mutation workflow utama, serta tidak menulis data server ke localStorage demo.
 - Logout Local Demo tidak menyentuh session API.
 - Logout Server API tidak menjalankan reset demo dan tidak menghapus snapshot demo lokal.
+- Mutation Server API memanggil endpoint backend dan tidak pernah mengubah `InMemoryInventoryRepository`.
 
 Default container masih `LOCAL_DEMO`, sehingga local persistence tetap bisa berjalan tanpa backend.

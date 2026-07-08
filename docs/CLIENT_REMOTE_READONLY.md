@@ -2,6 +2,8 @@
 
 Dokumen ini menjelaskan Client Phase 2C-4: Login UI dan integrasi Server API read-only.
 
+Update: Client Phase 2C-5 sudah mengaktifkan mutation remote untuk workflow utama. Detail mutation ada di `docs/CLIENT_REMOTE_MUTATIONS.md`.
+
 ## Tujuan
 
 Phase ini menambahkan pilihan mode aplikasi:
@@ -9,7 +11,7 @@ Phase ini menambahkan pilihan mode aplikasi:
 - **Local Demo**: alur lama tetap memakai role selector, `InMemoryInventoryRepository`, dan local persistence demo.
 - **Server API**: user masuk dengan email/password ke backend, session JWT disimpan di `ApiSessionStorage`, lalu UI membaca data dari endpoint backend secara read-only.
 
-Tidak ada mutation client yang diarahkan ke API pada phase ini. CRUD aset/kategori, approval, reject, pengajuan peminjaman, pengembalian, verifikasi, dan mark notification read tetap tidak dihubungkan ke backend.
+Pada Phase 2C-4, tidak ada mutation client yang diarahkan ke API. Setelah Phase 2C-5, CRUD aset/kategori, approval, reject, pengajuan peminjaman, pengembalian, verifikasi, dan mark notification read sudah diarahkan ke backend pada Server API mode.
 
 ## Cara Menggunakan
 
@@ -89,7 +91,7 @@ Member:
 - Notifikasi: `/api/v1/notifications`
 - Profil: profil session dan logout Server API
 
-Tombol mutation tidak memodifikasi data server pada phase ini. Layar Server API menampilkan notice bahwa aksi server akan tersedia pada fase berikutnya.
+Catatan historis Phase 2C-4: tombol mutation belum memodifikasi data server. Pada Phase 2C-5, tombol mutation workflow utama sudah memanggil endpoint backend.
 
 ## State UI Remote
 
@@ -112,7 +114,7 @@ Error login dan request dipetakan ke popup Indonesia:
 
 ## Batasan Phase Ini
 
-- Tidak ada backend mutation dari client.
+- Backend mutation workflow utama sudah aktif sejak Phase 2C-5.
 - Tidak ada offline cache untuk data server.
 - Tidak ada polling atau WebSocket.
 - Data Server API tidak disimpan ke localStorage demo.

@@ -20,14 +20,15 @@ Yang sudah disiapkan:
 - Mode chooser Local Demo vs Server API.
 - Login UI Server API, session restore, role routing backend, dan logout API.
 - Layar read-only Server API untuk dashboard, aset, kategori, peminjaman, pengembalian, riwayat, laporan, notifikasi, dan profil.
+- Mutation Server API untuk CRUD kategori/aset, borrowing, approval/reject, return request, verify return, dan mark notification read.
 
 Yang belum dilakukan:
 
-- Mutation workflow remote belum dihubungkan ke screen.
 - Server API belum menjadi mode default.
 - Offline cache, polling, dan sinkronisasi background belum dibuat.
 
 Detail Phase 2C-4 ada di `docs/CLIENT_REMOTE_READONLY.md`.
+Detail Phase 2C-5 ada di `docs/CLIENT_REMOTE_MUTATIONS.md`.
 
 ## Target Aktif
 
@@ -123,6 +124,8 @@ val remoteApi: KelotraRemoteApiContainer by lazy { ... }
 Karena lazy, local demo tetap bisa berjalan tanpa server hidup. Tidak ada screen yang otomatis memakai API pada phase ini.
 
 Update Client Phase 2C-4: UI sekarang menampilkan pilihan mode saat startup. Local Demo tetap memakai `InMemoryInventoryRepository`, sedangkan Server API memakai `KelotraRemoteApiContainer` untuk login dan read-only data. Dua mode ini tidak saling menyimpan data.
+
+Update Client Phase 2C-5: Server API mode sekarang juga memakai remote repository untuk mutation workflow utama. Data server tetap tidak disimpan ke localStorage demo.
 
 ## API Environment dan Base URL
 
@@ -271,6 +274,9 @@ Coverage test:
 - logout Server API tidak membersihkan role Local Demo.
 - categories dan assets dipetakan ke domain.
 - dashboard, borrowings, dan notifications remote dapat dibaca melalui repository read-only.
+- mutation repository memanggil endpoint backend yang sesuai.
+- validasi client untuk mutation remote.
+- error mutation seperti active borrowing, active return, insufficient stock, forbidden, dan token expired dipetakan ke pesan Indonesia.
 - base URL bisa dioverride.
 - kode error backend dipetakan ke tipe error spesifik.
 - error login/session dipetakan ke popup user-facing.
@@ -282,10 +288,10 @@ Coverage test:
 ## Keterbatasan Phase Ini
 
 - Local Demo masih memakai `InMemoryInventoryRepository` dan local persistence.
-- Server API mode hanya read-only untuk data utama.
+- Server API mode sudah mendukung mutation workflow utama.
 - Tidak ada sinkronisasi data remote ke local demo state.
-- Mutation API belum dipakai oleh screen.
-- Tombol CRUD/approval/return server belum aktif pada remote mode.
+- Offline cache server mode belum ada.
+- Tidak ada polling/WebSocket.
 - Borrowing repository remote masih mengekspos DTO backend untuk read-only foundation karena model UI lokal saat ini tidak mewakili `borrowingStatus = null` pada pending/rejected backend response.
 
 ## Tahap Berikutnya
@@ -293,7 +299,7 @@ Coverage test:
 Urutan aman Client Phase berikutnya:
 
 1. Tambahkan pengaturan base URL yang bisa diubah aman untuk device fisik.
-2. Integrasikan mutation remote secara bertahap, mulai dari pengajuan peminjaman Member.
-3. Tambahkan approval/reject Admin setelah submit borrowing stabil.
-4. Tambahkan return request dan verify return remote.
-5. Baru setelah mutation stabil, evaluasi cache/offline sync.
+2. Tambahkan global refresh/cache ringan jika data lintas layar perlu lebih sinkron.
+3. Tambahkan attachment/export setelah workflow mutation stabil.
+4. Evaluasi offline cache dan conflict handling.
+5. Verifikasi iOS di macOS.

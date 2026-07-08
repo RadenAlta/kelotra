@@ -56,14 +56,16 @@ import com.kelotra.app.presentation.screen.ModeChooserScreen
 import com.kelotra.app.presentation.screen.PlaceholderScreen
 import com.kelotra.app.presentation.screen.RemoteActivityHistoryScreen
 import com.kelotra.app.presentation.screen.RemoteAdminDashboardScreen
-import com.kelotra.app.presentation.screen.RemoteAssetsScreen
-import com.kelotra.app.presentation.screen.RemoteBorrowingsScreen
-import com.kelotra.app.presentation.screen.RemoteCategoriesScreen
+import com.kelotra.app.presentation.screen.RemoteAdminAssetMutationScreen
+import com.kelotra.app.presentation.screen.RemoteAdminBorrowingMutationScreen
+import com.kelotra.app.presentation.screen.RemoteAdminCategoryMutationScreen
+import com.kelotra.app.presentation.screen.RemoteAdminReturnMutationScreen
 import com.kelotra.app.presentation.screen.RemoteInventoryReportScreen
+import com.kelotra.app.presentation.screen.RemoteMemberAssetMutationScreen
+import com.kelotra.app.presentation.screen.RemoteMemberBorrowingMutationScreen
 import com.kelotra.app.presentation.screen.RemoteMemberHomeScreen
-import com.kelotra.app.presentation.screen.RemoteNotificationsScreen
+import com.kelotra.app.presentation.screen.RemoteNotificationMutationScreen
 import com.kelotra.app.presentation.screen.RemoteProfileScreen
-import com.kelotra.app.presentation.screen.RemoteReturnsScreen
 import com.kelotra.app.presentation.screen.RoleSelectorScreen
 import com.kelotra.app.presentation.screen.ServerApiLoadingScreen
 import com.kelotra.app.presentation.screen.SettingsScreen
@@ -486,31 +488,34 @@ private fun RemoteDestinationContent(
             onSessionExpired = onSessionExpired,
             contentPadding = contentPadding,
         )
-        KelotraDestination.ADMIN_ASSETS -> RemoteAssetsScreen(
+        KelotraDestination.ADMIN_ASSETS -> RemoteAdminAssetMutationScreen(
             assetRepository = remoteContainer.assetRepository,
-            title = "Data Aset",
-            subtitle = "Daftar aset dari backend Kelotra dalam mode read-only.",
+            categoryRepository = remoteContainer.categoryRepository,
+            reportsRepository = remoteContainer.reportsRepository,
             onRemoteError = onRemoteError,
             onSessionExpired = onSessionExpired,
             contentPadding = contentPadding,
         )
-        KelotraDestination.ADMIN_CATEGORIES -> RemoteCategoriesScreen(
+        KelotraDestination.ADMIN_CATEGORIES -> RemoteAdminCategoryMutationScreen(
             categoryRepository = remoteContainer.categoryRepository,
             onRemoteError = onRemoteError,
             onSessionExpired = onSessionExpired,
             contentPadding = contentPadding,
         )
-        KelotraDestination.ADMIN_LOANS -> RemoteBorrowingsScreen(
+        KelotraDestination.ADMIN_LOANS -> RemoteAdminBorrowingMutationScreen(
             borrowingRepository = remoteContainer.borrowingRepository,
-            title = "Peminjaman",
-            subtitle = "Seluruh pengajuan peminjaman dari backend Kelotra.",
-            memberOnly = false,
+            assetRepository = remoteContainer.assetRepository,
+            reportsRepository = remoteContainer.reportsRepository,
+            notificationRepository = remoteContainer.notificationRepository,
             onRemoteError = onRemoteError,
             onSessionExpired = onSessionExpired,
             contentPadding = contentPadding,
         )
-        KelotraDestination.ADMIN_RETURNS -> RemoteReturnsScreen(
+        KelotraDestination.ADMIN_RETURNS -> RemoteAdminReturnMutationScreen(
             borrowingRepository = remoteContainer.borrowingRepository,
+            assetRepository = remoteContainer.assetRepository,
+            reportsRepository = remoteContainer.reportsRepository,
+            notificationRepository = remoteContainer.notificationRepository,
             onRemoteError = onRemoteError,
             onSessionExpired = onSessionExpired,
             contentPadding = contentPadding,
@@ -552,24 +557,24 @@ private fun RemoteDestinationContent(
             onSessionExpired = onSessionExpired,
             contentPadding = contentPadding,
         )
-        KelotraDestination.MEMBER_ASSETS -> RemoteAssetsScreen(
+        KelotraDestination.MEMBER_ASSETS -> RemoteMemberAssetMutationScreen(
+            currentUser = currentUser,
             assetRepository = remoteContainer.assetRepository,
-            title = "Jelajahi Aset",
-            subtitle = "Aset tersedia dari backend Kelotra.",
-            onRemoteError = onRemoteError,
-            onSessionExpired = onSessionExpired,
-            contentPadding = contentPadding,
-        )
-        KelotraDestination.MEMBER_LOANS -> RemoteBorrowingsScreen(
+            categoryRepository = remoteContainer.categoryRepository,
             borrowingRepository = remoteContainer.borrowingRepository,
-            title = "Peminjaman Saya",
-            subtitle = "Status peminjaman akun dari Server API.",
-            memberOnly = true,
+            notificationRepository = remoteContainer.notificationRepository,
             onRemoteError = onRemoteError,
             onSessionExpired = onSessionExpired,
             contentPadding = contentPadding,
         )
-        KelotraDestination.MEMBER_NOTIFICATIONS -> RemoteNotificationsScreen(
+        KelotraDestination.MEMBER_LOANS -> RemoteMemberBorrowingMutationScreen(
+            borrowingRepository = remoteContainer.borrowingRepository,
+            notificationRepository = remoteContainer.notificationRepository,
+            onRemoteError = onRemoteError,
+            onSessionExpired = onSessionExpired,
+            contentPadding = contentPadding,
+        )
+        KelotraDestination.MEMBER_NOTIFICATIONS -> RemoteNotificationMutationScreen(
             notificationRepository = remoteContainer.notificationRepository,
             onRemoteError = onRemoteError,
             onSessionExpired = onSessionExpired,

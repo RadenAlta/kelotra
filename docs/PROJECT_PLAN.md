@@ -116,6 +116,14 @@ Update Client Phase 2C-4:
 - Mutation remote belum diaktifkan; CRUD, approval, reject, return request, dan verify return tetap tidak diarahkan ke API.
 - Detail phase ada di `docs/CLIENT_REMOTE_READONLY.md`.
 
+Update Client Phase 2C-5:
+
+- Server API mode sekarang menghubungkan mutation workflow utama ke backend.
+- Admin dapat CRUD kategori/aset, approve/reject peminjaman, dan verify return.
+- Member dapat create borrowing, request return, dan mark notification read.
+- Local Demo tetap memakai repository lokal dan tidak tercampur dengan data server.
+- Detail phase ada di `docs/CLIENT_REMOTE_MUTATIONS.md`.
+
 Jika nanti Kelotra membutuhkan dependensi tambahan, setiap kandidat perlu
 dijelaskan alasan dan kompatibilitasnya, misalnya:
 
@@ -355,6 +363,7 @@ Fitur lanjutan:
 - Hubungkan client ke server lewat repository remote.
 - Tambahkan auth sederhana dan role awal.
 - Jalankan integrasi client secara bertahap: read-only lebih dulu, lalu mutation kecil per workflow.
+- Pertahankan pemisahan Local Demo dan Server API sampai strategi sync/cache diputuskan.
 
 ### Tahap 4 - Persistence dan Offline
 

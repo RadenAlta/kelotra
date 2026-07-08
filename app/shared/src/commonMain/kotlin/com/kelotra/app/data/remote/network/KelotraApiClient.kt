@@ -5,10 +5,12 @@ import com.kelotra.app.data.remote.session.ApiSessionStorage
 import com.kelotra.app.data.remote.session.createApiSessionStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.request.accept
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.request.put
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -52,6 +54,32 @@ class KelotraApiClient(
                 header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                 applyAuthIfNeeded(requiresAuth)
                 setBody(body)
+            }
+        }
+
+    suspend fun putJson(
+        path: String,
+        body: String,
+        requiresAuth: Boolean = true,
+    ): ApiResult<String> =
+        execute {
+            httpClient.put(urlFor(path)) {
+                accept(ContentType.Application.Json)
+                header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                applyAuthIfNeeded(requiresAuth)
+                setBody(body)
+            }
+        }
+
+    suspend fun deleteJson(
+        path: String,
+        requiresAuth: Boolean = true,
+    ): ApiResult<String> =
+        execute {
+            httpClient.delete(urlFor(path)) {
+                accept(ContentType.Application.Json)
+                header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                applyAuthIfNeeded(requiresAuth)
             }
         }
 

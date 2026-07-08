@@ -32,7 +32,7 @@ fun ApiError.toRemoteUserMessage(): RemoteUserMessage =
             message = "Koneksi terlalu lama.",
         )
         is ApiError.ServerError -> RemoteUserMessage(
-            title = "Server bermasalah",
+            title = "Terjadi kesalahan server",
             message = "Terjadi kesalahan server.",
         )
         is ApiError.Forbidden -> RemoteUserMessage(
@@ -41,7 +41,7 @@ fun ApiError.toRemoteUserMessage(): RemoteUserMessage =
         )
         is ApiError.Validation -> RemoteUserMessage(
             title = "Data tidak valid",
-            message = "Data tidak valid.",
+            message = "Data tidak valid. Periksa kembali isian Anda.",
         )
         is ApiError.TokenInvalid,
         is ApiError.TokenExpired,
@@ -49,7 +49,7 @@ fun ApiError.toRemoteUserMessage(): RemoteUserMessage =
         is ApiError.Unauthorized,
         -> RemoteUserMessage(
             title = "Sesi Berakhir",
-            message = "Sesi Berakhir.",
+            message = "Silakan masuk kembali untuk melanjutkan.",
             sessionExpired = true,
         )
         is ApiError.NotFound -> RemoteUserMessage(
@@ -57,11 +57,17 @@ fun ApiError.toRemoteUserMessage(): RemoteUserMessage =
             message = "Data tidak ditemukan.",
         )
         is ApiError.Conflict,
-        is ApiError.ActiveBorrowingExists,
-        is ApiError.ActiveReturnExists,
         -> RemoteUserMessage(
             title = "Data konflik",
-            message = "Data sedang konflik dengan aturan bisnis.",
+            message = "Data tidak dapat diproses karena konflik.",
+        )
+        is ApiError.ActiveBorrowingExists -> RemoteUserMessage(
+            title = "Peminjaman Aktif",
+            message = "Anda masih memiliki pengajuan atau peminjaman aktif untuk aset ini.",
+        )
+        is ApiError.ActiveReturnExists -> RemoteUserMessage(
+            title = "Pengembalian Sudah Ada",
+            message = "Pengajuan pengembalian untuk peminjaman ini sudah ada.",
         )
         is ApiError.InsufficientStock -> RemoteUserMessage(
             title = "Stok tidak cukup",
