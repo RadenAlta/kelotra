@@ -264,7 +264,10 @@ class RemoteMutationIntegrationTest {
     @Test
     fun verifyReturnGoodDamagedLostCallsEndpointAndCanRefreshAssets() = runTest {
         val calls = mutableListOf<Pair<HttpMethod, String>>()
-        val borrowingRepository = ApiBorrowingRepository(ApiBorrowingDataSource(mockClientForBorrowingAndReads(calls)))
+        val requestBodies = mutableListOf<String>()
+        val borrowingRepository = ApiBorrowingRepository(
+            ApiBorrowingDataSource(mockClientForBorrowingAndReads(calls, requestBodies)),
+        )
         val assetRepository = ApiAssetRepository(ApiAssetDataSource(mockClientForBorrowingAndReads(calls)))
 
         listOf(AssetCondition.GOOD, AssetCondition.DAMAGED, AssetCondition.LOST).forEach { condition ->
@@ -283,6 +286,17 @@ class RemoteMutationIntegrationTest {
 
         assertEquals(3, calls.count { it == HttpMethod.Post to "/api/v1/borrowings/borrowing-1/verify-return" })
         assertTrue(calls.contains(HttpMethod.Get to "/api/v1/assets"))
+        assertEquals(
+            listOf("GOOD", "DAMAGED", "LOST"),
+            requestBodies.map { body ->
+                when {
+                    body.contains("\"finalCondition\":\"GOOD\"") -> "GOOD"
+                    body.contains("\"finalCondition\":\"DAMAGED\"") -> "DAMAGED"
+                    body.contains("\"finalCondition\":\"LOST\"") -> "LOST"
+                    else -> "UNKNOWN"
+                }
+            },
+        )
     }
 
     @Test
@@ -364,12 +378,16 @@ class RemoteMutationIntegrationTest {
 
     private fun mockClientForBorrowingAndReads(
         calls: MutableList<Pair<HttpMethod, String>>,
+        requestBodies: MutableList<String> = mutableListOf(),
     ): KelotraApiClient =
         mockClient { request ->
             calls += request.method to request.url.encodedPath
             when (request.url.encodedPath) {
                 "/api/v1/borrowings/borrowing-1/approve" -> respondJson(borrowingJson())
-                "/api/v1/borrowings/borrowing-1/verify-return" -> respondJson(borrowingJson(borrowingStatus = "RETURNED"))
+                "/api/v1/borrowings/borrowing-1/verify-return" -> {
+                    requestBodies += request.bodyText()
+                    respondJson(borrowingJson(borrowingStatus = "RETURNED"))
+                }
                 "/api/v1/borrowings" -> respondJson(borrowingsPageJson())
                 "/api/v1/assets" -> respondJson(assetsPageJson())
                 else -> respondNotFound()

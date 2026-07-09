@@ -103,7 +103,7 @@ fun RemoteAdminCategoryMutationScreen(
     val scope = rememberCoroutineScope()
     val (state, refresh) = rememberRemoteMutableState(
         loader = { categoryRepository.getCategorySummaries() },
-        isEmpty = { it.isEmpty() },
+        isEmpty = { false },
         onRemoteError = onRemoteError,
         onSessionExpired = onSessionExpired,
     )
@@ -119,6 +119,11 @@ fun RemoteAdminCategoryMutationScreen(
         item {
             Button(onClick = { formMode = RemoteCategoryFormMode.Create }) {
                 Text("Tambah Kategori")
+            }
+        }
+        if (categories.isEmpty()) {
+            item {
+                RemoteEmptyMutationCard("Belum ada kategori. Tambahkan kategori pertama untuk mulai mengelola aset.")
             }
         }
         categories.forEach { summary ->
@@ -213,7 +218,7 @@ fun RemoteAdminAssetMutationScreen(
                 }
             }
         },
-        isEmpty = { it.assets.isEmpty() },
+        isEmpty = { false },
         onRemoteError = onRemoteError,
         onSessionExpired = onSessionExpired,
     )
@@ -1163,10 +1168,42 @@ private fun RemoteBorrowingRequestDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("${asset.name} - tersedia ${asset.availableQuantity}", color = KelotraMuted)
-                OutlinedTextField(contact, { contact = it }, label = { Text("Nomor WhatsApp") }, enabled = !isSubmitting, singleLine = true)
-                OutlinedTextField(eventName, { eventName = it }, label = { Text("Nama kegiatan") }, enabled = !isSubmitting, singleLine = true)
-                OutlinedTextField(quantity, { quantity = it }, label = { Text("Jumlah pinjam") }, enabled = !isSubmitting, singleLine = true)
-                FieldError(errors["quantity"])
+                OutlinedTextField(
+                    value = contact,
+                    onValueChange = {
+                        contact = it
+                        errors = errors - BorrowingFormValidator.FIELD_BORROWER_CONTACT
+                    },
+                    label = { Text("Nomor WhatsApp") },
+                    isError = errors[BorrowingFormValidator.FIELD_BORROWER_CONTACT] != null,
+                    supportingText = { FieldError(errors[BorrowingFormValidator.FIELD_BORROWER_CONTACT]) },
+                    enabled = !isSubmitting,
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = eventName,
+                    onValueChange = {
+                        eventName = it
+                        errors = errors - BorrowingFormValidator.FIELD_EVENT_NAME
+                    },
+                    label = { Text("Nama kegiatan") },
+                    isError = errors[BorrowingFormValidator.FIELD_EVENT_NAME] != null,
+                    supportingText = { FieldError(errors[BorrowingFormValidator.FIELD_EVENT_NAME]) },
+                    enabled = !isSubmitting,
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = quantity,
+                    onValueChange = {
+                        quantity = it.filter(Char::isDigit)
+                        errors = errors - BorrowingFormValidator.FIELD_QUANTITY
+                    },
+                    label = { Text("Jumlah pinjam") },
+                    isError = errors[BorrowingFormValidator.FIELD_QUANTITY] != null,
+                    supportingText = { FieldError(errors[BorrowingFormValidator.FIELD_QUANTITY]) },
+                    enabled = !isSubmitting,
+                    singleLine = true,
+                )
                 KelotraDateField(
                     label = "Tanggal pinjam",
                     displayValue = borrowDate,
@@ -1192,7 +1229,6 @@ private fun RemoteBorrowingRequestDialog(
                     externalError = errors[BorrowingFormValidator.FIELD_DUE_DATE],
                 )
                 OutlinedTextField(notes, { notes = it }, label = { Text("Catatan") }, enabled = !isSubmitting)
-                FieldError(errors.values.firstOrNull())
             }
         },
         confirmButton = {
@@ -1261,7 +1297,10 @@ private fun RemoteRejectDialog(
                 Text("${borrowing.assetName} - ${borrowing.borrowerName}", color = KelotraMuted)
                 OutlinedTextField(
                     value = reason,
-                    onValueChange = { reason = it },
+                    onValueChange = {
+                        reason = it
+                        errors = errors - RemoteMutationValidator.FIELD_REJECTION_REASON
+                    },
                     label = { Text("Alasan penolakan") },
                     isError = errors[RemoteMutationValidator.FIELD_REJECTION_REASON] != null,
                     supportingText = { FieldError(errors[RemoteMutationValidator.FIELD_REJECTION_REASON]) },
@@ -1324,8 +1363,18 @@ private fun RemoteReturnRequestDialog(
                     requiredMessage = "Tanggal pengembalian wajib diisi.",
                     externalError = errors[ReturnFormValidator.FIELD_RETURN_DATE],
                 )
-                OutlinedTextField(returnedQuantity, { returnedQuantity = it }, label = { Text("Jumlah dikembalikan") }, enabled = !isSubmitting, singleLine = true)
-                FieldError(errors[ReturnFormValidator.FIELD_QUANTITY])
+                OutlinedTextField(
+                    value = returnedQuantity,
+                    onValueChange = {
+                        returnedQuantity = it.filter(Char::isDigit)
+                        errors = errors - ReturnFormValidator.FIELD_QUANTITY
+                    },
+                    label = { Text("Jumlah dikembalikan") },
+                    isError = errors[ReturnFormValidator.FIELD_QUANTITY] != null,
+                    supportingText = { FieldError(errors[ReturnFormValidator.FIELD_QUANTITY]) },
+                    enabled = !isSubmitting,
+                    singleLine = true,
+                )
                 ConditionSelector(condition = condition, onConditionSelected = { condition = it }, enabled = !isSubmitting)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Catatan") }, enabled = !isSubmitting)
             }
@@ -1386,8 +1435,18 @@ private fun RemoteVerifyReturnDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("${borrowing.assetName} - ${borrowing.borrowerName}", color = KelotraMuted)
-                OutlinedTextField(acceptedQuantity, { acceptedQuantity = it }, label = { Text("Jumlah diterima") }, enabled = !isSubmitting, singleLine = true)
-                FieldError(errors[ReturnFormValidator.FIELD_ACCEPTED_QUANTITY])
+                OutlinedTextField(
+                    value = acceptedQuantity,
+                    onValueChange = {
+                        acceptedQuantity = it.filter(Char::isDigit)
+                        errors = errors - ReturnFormValidator.FIELD_ACCEPTED_QUANTITY
+                    },
+                    label = { Text("Jumlah diterima") },
+                    isError = errors[ReturnFormValidator.FIELD_ACCEPTED_QUANTITY] != null,
+                    supportingText = { FieldError(errors[ReturnFormValidator.FIELD_ACCEPTED_QUANTITY]) },
+                    enabled = !isSubmitting,
+                    singleLine = true,
+                )
                 ConditionSelector(condition = condition, onConditionSelected = { condition = it }, enabled = !isSubmitting)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Catatan verifikasi") }, enabled = !isSubmitting)
             }
@@ -1432,6 +1491,7 @@ private fun RemoteConfirmDialog(
         message = message,
         type = KelotraDialogType.CONFIRMATION,
         primaryButtonText = if (isSubmitting) "Memproses..." else confirmText,
+        primaryButtonEnabled = !isSubmitting,
         secondaryButtonText = "Batal",
         onPrimaryClick = {
             if (!isSubmitting) {

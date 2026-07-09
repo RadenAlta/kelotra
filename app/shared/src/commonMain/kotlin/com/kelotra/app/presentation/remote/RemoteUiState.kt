@@ -79,12 +79,9 @@ fun ApiError.toRemoteUserMessage(): RemoteUserMessage =
         )
         is ApiError.Unknown -> RemoteUserMessage(
             title = "Request gagal",
-            message = errorMessageOrDefault("Terjadi kesalahan yang belum dikenali."),
+            message = "Permintaan tidak dapat diproses.",
         )
     }
 
 fun serverStartDestinationFor(role: UserRole): KelotraDestination =
     KelotraDestination.startDestination(role)
-
-private fun ApiError.errorMessageOrDefault(default: String): String =
-    message.takeIf { it.isNotBlank() } ?: default

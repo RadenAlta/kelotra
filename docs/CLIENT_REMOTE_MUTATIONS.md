@@ -2,6 +2,19 @@
 
 Dokumen ini menjelaskan Client Phase 2C-5: integrasi mutation Server API pada aplikasi Kelotra.
 
+## Update Phase 2D-1
+
+Phase 2D-1 berfokus pada stabilisasi, audit full workflow, dan bug fixing tanpa menambah fitur besar. Perbaikan mencakup:
+
+- tombol tambah tetap tersedia ketika kategori atau aset Server API masih kosong;
+- feedback validasi borrowing tampil pada field kontak, kegiatan, dan jumlah;
+- tombol submit/konfirmasi disabled selama request;
+- fallback error tidak menampilkan pesan mentah server;
+- test isolasi Local Demo dan Server API diperkuat;
+- input tanggal tetap `dd-MM-yyyy`, sedangkan request backend tetap ISO `yyyy-MM-dd`.
+
+Local Demo dan Server API tetap terpisah. Server API sudah mendukung full workflow MVP lokal, tetapi belum memiliki offline sync, deployment production, WebSocket/polling, atau export PDF/Excel.
+
 ## Tujuan
 
 Server API mode tidak lagi hanya read-only untuk workflow utama. Aksi Admin dan Member sekarang memanggil backend Ktor + PostgreSQL melalui remote repository.

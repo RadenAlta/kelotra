@@ -4,6 +4,8 @@ Dokumen ini menjelaskan Client Phase 2C-4: Login UI dan integrasi Server API rea
 
 Update: Client Phase 2C-5 sudah mengaktifkan mutation remote untuk workflow utama. Detail mutation ada di `docs/CLIENT_REMOTE_MUTATIONS.md`.
 
+Update Phase 2D-1: state Loading, Empty, Content, Error, Retry, session expiry, dan role routing diaudit kembali. Screen CRUD Admin mempertahankan aksi tambah saat data server kosong agar instalasi baru tetap dapat di-bootstrap dari UI.
+
 ## Tujuan
 
 Phase ini menambahkan pilihan mode aplikasi:

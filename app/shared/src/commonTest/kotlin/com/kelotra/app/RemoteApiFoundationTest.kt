@@ -4,6 +4,8 @@ import com.kelotra.app.core.config.ApiConfig
 import com.kelotra.app.core.config.KelotraDataMode
 import com.kelotra.app.data.InMemoryInventoryRepository
 import com.kelotra.app.data.KelotraAppContainer
+import com.kelotra.app.data.KelotraRepositoryState
+import com.kelotra.app.data.persistence.KelotraPersistence
 import com.kelotra.app.data.persistence.NoOpKelotraPersistence
 import com.kelotra.app.data.remote.dto.BorrowingResponseDto
 import com.kelotra.app.data.remote.dto.DashboardReportDto
@@ -316,9 +318,50 @@ class RemoteApiFoundationTest {
     }
 
     @Test
-    fun serverLogoutDoesNotClearLocalDemoRole() = runTest {
+    fun tokenExpiredMutationFlowClearsApiSession() = runTest {
+        val storage = InMemoryApiSessionStorage(activeSession(token = "expired-token"))
+        val client = mockClient(storage) {
+            respondJson("{}")
+        }
+        val authRepository = ApiAuthRepository(
+            dataSource = ApiAuthDataSource(client),
+            sessionStorage = storage,
+        )
+        val error = ApiError.TokenExpired(
+            message = "Token kedaluwarsa.",
+            statusCode = 401,
+            code = "TOKEN_EXPIRED",
+        )
+
+        if (error.toRemoteUserMessage().sessionExpired) {
+            authRepository.logout()
+        }
+
+        assertNull(storage.load())
+    }
+
+    @Test
+    fun localLogoutAndResetDoNotClearApiSession() = runTest {
+        val storage = InMemoryApiSessionStorage(activeSession(token = "server-token"))
         val localRepository = InMemoryInventoryRepository(
             persistence = NoOpKelotraPersistence,
+            loadPersistedState = false,
+        )
+
+        localRepository.setCurrentUserRole(UserRole.ADMIN)
+        localRepository.setCurrentUserRole(null)
+        assertEquals("server-token", storage.load()?.token)
+
+        localRepository.setCurrentUserRole(UserRole.MEMBER)
+        localRepository.resetDemoData()
+        assertEquals("server-token", storage.load()?.token)
+    }
+
+    @Test
+    fun serverLogoutDoesNotClearLocalDemoRole() = runTest {
+        val persistence = RecordingKelotraPersistence()
+        val localRepository = InMemoryInventoryRepository(
+            persistence = persistence,
             loadPersistedState = false,
         )
         localRepository.setCurrentUserRole(UserRole.ADMIN)
@@ -336,6 +379,7 @@ class RemoteApiFoundationTest {
         assertIs<ApiResult.Success<*>>(result)
         assertNull(storage.load())
         assertEquals(UserRole.ADMIN, localRepository.getCurrentUserRole())
+        assertEquals(UserRole.ADMIN, persistence.load()?.currentUserRole)
     }
 
     @Test
@@ -565,4 +609,18 @@ class RemoteApiFoundationTest {
                 contact = "081234567890",
             ),
         )
+
+    private class RecordingKelotraPersistence : KelotraPersistence {
+        private var state: KelotraRepositoryState? = null
+
+        override fun load(): KelotraRepositoryState? = state
+
+        override fun save(state: KelotraRepositoryState) {
+            this.state = state
+        }
+
+        override fun clear() {
+            state = null
+        }
+    }
 }

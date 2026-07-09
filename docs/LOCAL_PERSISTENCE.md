@@ -33,6 +33,8 @@ Notifikasi anggota saat ini bersifat turunan dari data `borrowings`, sehingga ak
 
 Tombol **Reset Data Demo** di Pengaturan Admin akan menghapus data lokal dan memuat dummy data awal.
 
+Sejak Phase 2D-1, reset memulihkan dummy data sambil mempertahankan role demo yang sedang aktif. Snapshot default langsung disimpan kembali agar reload setelah reset tetap konsisten. Operasi ini tidak membaca, menghapus, atau menulis `ApiSessionStorage`.
+
 Keterbatasan `localStorage`:
 
 - Hanya tersedia pada browser dan perangkat yang sama.
@@ -74,3 +76,12 @@ Saat startup, user dapat memilih **Local Demo** atau **Server API**:
 - Mutation Server API memanggil endpoint backend dan tidak pernah mengubah `InMemoryInventoryRepository`.
 
 Default container masih `LOCAL_DEMO`, sehingga local persistence tetap bisa berjalan tanpa backend.
+
+## 5. Hasil Audit Phase 2D-1
+
+- Local Demo hanya menerima `InMemoryInventoryRepository` dan `KelotraPersistence`.
+- Server API screen hanya menerima remote repository dari `KelotraRemoteApiContainer`.
+- Web/Wasm memakai key berbeda: `kelotra.demo.state.v1` dan `kelotra.remote.session.v1`.
+- Logout/reset Local Demo tidak menghapus session API.
+- Logout Server API tidak menghapus snapshot demo.
+- Mutation remote tidak menyentuh repository lokal.

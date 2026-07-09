@@ -26,6 +26,7 @@ fun KelotraDialog(
     modifier: Modifier = Modifier,
     secondaryButtonText: String? = null,
     onSecondaryClick: (() -> Unit)? = null,
+    primaryButtonEnabled: Boolean = true,
     onDismiss: () -> Unit = onPrimaryClick,
 ) {
     AlertDialog(
@@ -57,6 +58,7 @@ fun KelotraDialog(
         confirmButton = {
             Button(
                 onClick = onPrimaryClick,
+                enabled = primaryButtonEnabled,
                 shape = RoundedCornerShape(8.dp),
             ) {
                 Text(primaryButtonText)

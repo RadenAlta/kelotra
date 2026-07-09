@@ -115,12 +115,12 @@ object BorrowingFormValidator {
         if (borrowDate.isBlank()) {
             errors[FIELD_BORROW_DATE] = "Tanggal pinjam wajib diisi."
         } else if (!isValidIsoDate(borrowDate)) {
-            errors[FIELD_BORROW_DATE] = "Tanggal pinjam harus berformat yyyy-MM-dd."
+            errors[FIELD_BORROW_DATE] = "Tanggal pinjam tidak valid."
         }
         if (dueDate.isBlank()) {
             errors[FIELD_DUE_DATE] = "Batas pengembalian wajib diisi."
         } else if (!isValidIsoDate(dueDate)) {
-            errors[FIELD_DUE_DATE] = "Batas pengembalian harus berformat yyyy-MM-dd."
+            errors[FIELD_DUE_DATE] = "Batas pengembalian tidak valid."
         }
         if (isValidIsoDate(borrowDate) && isValidIsoDate(dueDate) && dueDate < borrowDate) {
             errors[FIELD_DUE_DATE] = "Batas pengembalian tidak boleh sebelum tanggal pinjam."
@@ -149,7 +149,7 @@ object ReturnFormValidator {
         if (returnDate.isBlank()) {
             errors[FIELD_RETURN_DATE] = "Tanggal pengembalian wajib diisi."
         } else if (!isValidIsoDate(returnDate)) {
-            errors[FIELD_RETURN_DATE] = "Tanggal pengembalian harus berformat yyyy-MM-dd."
+            errors[FIELD_RETURN_DATE] = "Tanggal pengembalian tidak valid."
         }
         val returnedQuantity = form.returnedQuantity
         if (returnedQuantity == null || returnedQuantity <= 0) {

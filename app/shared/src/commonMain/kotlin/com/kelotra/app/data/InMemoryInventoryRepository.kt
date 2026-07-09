@@ -68,14 +68,15 @@ class InMemoryInventoryRepository(
     }
 
     fun resetDemoData() {
+        val activeRole = currentUserRole
         assets.resetWith(defaultAssets)
         categories.resetWith(defaultCategories)
         borrowings.resetWith(defaultBorrowings)
         activities.resetWith(defaultActivities)
-        currentUserRole = null
+        currentUserRole = activeRole
         resetIndexes()
         persistence.clear()
-        publishState(persist = false)
+        publishState()
     }
 
     fun findAssetById(id: String): Asset? =

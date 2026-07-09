@@ -30,6 +30,8 @@ Yang belum dilakukan:
 Detail Phase 2C-4 ada di `docs/CLIENT_REMOTE_READONLY.md`.
 Detail Phase 2C-5 ada di `docs/CLIENT_REMOTE_MUTATIONS.md`.
 
+Phase 2D-1 mempertahankan fondasi ini dan hanya melakukan stabilisasi. Audit memastikan remote repository tidak memiliki dependency ke `InMemoryInventoryRepository`, key session API tetap berbeda dari key persistence demo, dan mutation Server API tidak menulis snapshot remote ke persistence Local Demo.
+
 ## Target Aktif
 
 Target client yang aktif pada `:app:shared`:

@@ -415,3 +415,23 @@ Untuk iOS, buka `app/iosApp` di Xcode dan jalankan target iOS dari sana.
 - `server` tetap menjadi backend Ktor JVM.
 - Pengembangan fitur dilakukan bertahap mulai dari model domain dan fake data
   sebelum backend, persistence, dan offline sync.
+
+## 11. Phase 2D-1 - Stabilisasi Full-Stack MVP Lokal
+
+Fokus Phase 2D-1 adalah quality audit, full workflow testing, validasi UX, dan bug fixing. Tidak ada fitur besar baru.
+
+Status:
+
+- Local Demo tetap memakai `InMemoryInventoryRepository` dan local persistence.
+- Server API memakai JWT dan remote repository untuk read/mutation workflow utama.
+- Kedua mode tetap terpisah dan tidak saling menulis storage.
+- Form, error mapping, empty/loading/error/retry state, double-submit guard, serta format tanggal diaudit.
+- Manual test plan tersedia di `docs/MANUAL_TEST_PLAN.md`.
+
+Server API sudah menjadi full workflow MVP lokal. Batasan yang sengaja tetap ada:
+
+- belum ada offline sync;
+- belum ada WebSocket atau polling;
+- belum ada deployment production;
+- belum ada export PDF/Excel;
+- iOS tetap perlu diverifikasi di macOS.

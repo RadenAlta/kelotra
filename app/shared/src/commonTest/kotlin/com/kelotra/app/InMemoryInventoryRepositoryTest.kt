@@ -126,6 +126,29 @@ class InMemoryInventoryRepositoryTest {
         assertEquals(UserRole.MEMBER, restoredRepository.getCurrentUserRole())
     }
 
+    @Test
+    fun resetDemoDataRestoresDefaultsAndKeepsActiveLocalRole() {
+        val persistence = FakeKelotraPersistence()
+        val repository = InMemoryInventoryRepository(persistence = persistence)
+        repository.setCurrentUserRole(UserRole.ADMIN)
+        repository.createCategory(CategoryFormData("Sementara", "Akan direset", "folder"))
+
+        repository.resetDemoData()
+
+        assertEquals(UserRole.ADMIN, repository.getCurrentUserRole())
+        assertEquals(
+            InMemoryInventoryRepository.defaultCategories.map { it.id },
+            repository.getCategories().map { it.id },
+        )
+
+        val restoredRepository = InMemoryInventoryRepository(persistence = persistence)
+        assertEquals(UserRole.ADMIN, restoredRepository.getCurrentUserRole())
+        assertEquals(
+            InMemoryInventoryRepository.defaultCategories.map { it.id },
+            restoredRepository.getCategories().map { it.id },
+        )
+    }
+
     private fun validAssetForm(
         name: String = "Stand Mic",
         quantity: Int = 12,
