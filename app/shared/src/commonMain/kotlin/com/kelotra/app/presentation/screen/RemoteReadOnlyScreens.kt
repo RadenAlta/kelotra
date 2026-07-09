@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kelotra.app.core.date.formatIsoDateToDisplay
 import com.kelotra.app.data.DashboardMetric
 import com.kelotra.app.data.remote.dto.AssetsByCategoryDto
 import com.kelotra.app.data.remote.dto.BorrowingResponseDto
@@ -690,8 +691,8 @@ private fun RemoteBorrowingCard(borrowing: BorrowingResponseDto) {
                 items = listOf(
                     "Kode aset" to borrowing.assetCode,
                     "Jumlah" to borrowing.quantity.toString(),
-                    "Pinjam" to borrowing.borrowDate,
-                    "Batas kembali" to borrowing.dueDate,
+                    "Pinjam" to formatIsoDateToDisplay(borrowing.borrowDate),
+                    "Batas kembali" to formatIsoDateToDisplay(borrowing.dueDate),
                     "Kontak" to borrowing.borrowerContact,
                     "Catatan" to borrowing.notes.ifBlank { "-" },
                 ),
@@ -707,7 +708,7 @@ private fun RemoteBorrowingCard(borrowing: BorrowingResponseDto) {
                 SectionCard(title = "Pengajuan pengembalian") {
                     InfoGrid(
                         items = listOf(
-                            "Tanggal" to request.returnDate,
+                            "Tanggal" to formatIsoDateToDisplay(request.returnDate),
                             "Jumlah" to request.returnedQuantity.toString(),
                             "Kondisi" to request.returnCondition,
                             "Status" to request.status,

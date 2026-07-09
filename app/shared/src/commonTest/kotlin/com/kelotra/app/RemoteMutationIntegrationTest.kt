@@ -1,6 +1,7 @@
 package com.kelotra.app
 
 import com.kelotra.app.core.config.ApiConfig
+import com.kelotra.app.core.date.parseDisplayDateToIso
 import com.kelotra.app.data.InMemoryInventoryRepository
 import com.kelotra.app.data.RepositoryResult
 import com.kelotra.app.data.persistence.NoOpKelotraPersistence
@@ -40,6 +41,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.http.content.OutgoingContent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -160,12 +162,16 @@ class RemoteMutationIntegrationTest {
     @Test
     fun memberCreateBorrowingCallsEndpointAndCanRefreshMyBorrowings() = runTest {
         val calls = mutableListOf<Pair<HttpMethod, String>>()
+        var requestBody = ""
         val repository = ApiBorrowingRepository(
             ApiBorrowingDataSource(
                 mockClient { request ->
                     calls += request.method to request.url.encodedPath
                     when (request.url.encodedPath) {
-                        "/api/v1/borrowings" -> respondJson(borrowingJson())
+                        "/api/v1/borrowings" -> {
+                            requestBody = request.bodyText()
+                            respondJson(borrowingJson())
+                        }
                         "/api/v1/borrowings/me" -> respondJson(borrowingsPageJson())
                         else -> respondNotFound()
                     }
@@ -173,7 +179,11 @@ class RemoteMutationIntegrationTest {
             ),
         )
 
-        assertIs<ApiResult.Success<*>>(repository.createBorrowing(validBorrowingForm()))
+        val form = validBorrowingForm().copy(
+            borrowDate = parseDisplayDateToIso("09-07-2026").orEmpty(),
+            dueDate = parseDisplayDateToIso("11-07-2026").orEmpty(),
+        )
+        assertIs<ApiResult.Success<*>>(repository.createBorrowing(form))
         assertIs<ApiResult.Success<*>>(repository.getMyBorrowings())
 
         assertEquals(
@@ -183,6 +193,8 @@ class RemoteMutationIntegrationTest {
             ),
             calls,
         )
+        assertTrue(requestBody.contains("\"borrowDate\":\"2026-07-09\""))
+        assertTrue(requestBody.contains("\"dueDate\":\"2026-07-11\""))
     }
 
     @Test
@@ -220,12 +232,16 @@ class RemoteMutationIntegrationTest {
     @Test
     fun returnRequestCallsEndpointAndDuplicateReturnMapsCorrectly() = runTest {
         val calls = mutableListOf<Pair<HttpMethod, String>>()
+        var requestBody = ""
         val repository = ApiBorrowingRepository(
             ApiBorrowingDataSource(
                 mockClient { request ->
                     calls += request.method to request.url.encodedPath
                     when (request.url.encodedPath) {
-                        "/api/v1/borrowings/borrowing-1/return-request" -> respondJson(borrowingJson(borrowingStatus = "RETURN_REQUESTED"))
+                        "/api/v1/borrowings/borrowing-1/return-request" -> {
+                            requestBody = request.bodyText()
+                            respondJson(borrowingJson(borrowingStatus = "RETURN_REQUESTED"))
+                        }
                         "/api/v1/borrowings/me" -> respondJson(borrowingsPageJson())
                         else -> respondNotFound()
                     }
@@ -233,12 +249,16 @@ class RemoteMutationIntegrationTest {
             ),
         )
 
-        assertIs<ApiResult.Success<*>>(repository.createReturnRequest("borrowing-1", validReturnRequest()))
+        val form = validReturnRequest().copy(
+            returnDate = parseDisplayDateToIso("10-07-2026").orEmpty(),
+        )
+        assertIs<ApiResult.Success<*>>(repository.createReturnRequest("borrowing-1", form))
         assertIs<ApiResult.Success<*>>(repository.getMyBorrowings())
 
         val duplicate = ApiError.ActiveReturnExists("duplicate", 409, "ACTIVE_RETURN_EXISTS").toRemoteUserMessage()
         assertEquals("Pengajuan pengembalian untuk peminjaman ini sudah ada.", duplicate.message)
         assertTrue(calls.contains(HttpMethod.Post to "/api/v1/borrowings/borrowing-1/return-request"))
+        assertTrue(requestBody.contains("\"returnDate\":\"2026-07-10\""))
     }
 
     @Test
@@ -433,6 +453,9 @@ class RemoteMutationIntegrationTest {
 
     private fun MockRequestHandleScope.respondNotFound(): HttpResponseData =
         respondError(HttpStatusCode.NotFound, "NOT_FOUND")
+
+    private fun HttpRequestData.bodyText(): String =
+        (body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
 
     private fun categoryJson(id: String, name: String): String =
         """

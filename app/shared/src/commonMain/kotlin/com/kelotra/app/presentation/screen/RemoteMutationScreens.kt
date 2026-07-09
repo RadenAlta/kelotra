@@ -38,6 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kelotra.app.core.date.displayDateValidationError
+import com.kelotra.app.core.date.formatIsoDateToDisplay
+import com.kelotra.app.core.date.parseDisplayDateToIso
 import com.kelotra.app.data.remote.dto.BorrowingResponseDto
 import com.kelotra.app.data.remote.dto.PagedResponseDto
 import com.kelotra.app.data.remote.network.ApiError
@@ -58,6 +61,7 @@ import com.kelotra.app.domain.model.ReturnRequestFormData
 import com.kelotra.app.domain.model.ReturnVerificationFormData
 import com.kelotra.app.domain.validation.AssetFormData
 import com.kelotra.app.domain.validation.AssetFormValidator
+import com.kelotra.app.domain.validation.BorrowingFormValidator
 import com.kelotra.app.domain.validation.CategoryFormData
 import com.kelotra.app.domain.validation.CategoryFormValidator
 import com.kelotra.app.domain.validation.ReturnFormValidator
@@ -66,6 +70,7 @@ import com.kelotra.app.presentation.component.AssetConditionChip
 import com.kelotra.app.presentation.component.InfoGrid
 import com.kelotra.app.presentation.component.KelotraDialog
 import com.kelotra.app.presentation.component.KelotraDialogType
+import com.kelotra.app.presentation.component.KelotraDateField
 import com.kelotra.app.presentation.component.LabelChip
 import com.kelotra.app.presentation.component.PageHeader
 import com.kelotra.app.presentation.component.SectionCard
@@ -939,8 +944,8 @@ private fun RemoteBorrowingActionCard(
                 "Peminjam" to borrowing.borrowerName,
                 "Kegiatan" to borrowing.eventName,
                 "Jumlah" to borrowing.quantity.toString(),
-                "Tanggal pinjam" to borrowing.borrowDate,
-                "Batas kembali" to borrowing.dueDate,
+                "Tanggal pinjam" to formatIsoDateToDisplay(borrowing.borrowDate),
+                "Batas kembali" to formatIsoDateToDisplay(borrowing.dueDate),
                 "Kontak" to borrowing.borrowerContact,
             ),
         )
@@ -954,7 +959,8 @@ private fun RemoteBorrowingActionCard(
                 contentColor = KelotraGreen,
             ) {
                 Text(
-                    text = "Pengembalian: ${request.returnDate}, ${request.returnedQuantity} unit, ${request.returnCondition}",
+                    text = "Pengembalian: ${formatIsoDateToDisplay(request.returnDate)}, " +
+                        "${request.returnedQuantity} unit, ${request.returnCondition}",
                     modifier = Modifier.padding(12.dp),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1161,10 +1167,30 @@ private fun RemoteBorrowingRequestDialog(
                 OutlinedTextField(eventName, { eventName = it }, label = { Text("Nama kegiatan") }, enabled = !isSubmitting, singleLine = true)
                 OutlinedTextField(quantity, { quantity = it }, label = { Text("Jumlah pinjam") }, enabled = !isSubmitting, singleLine = true)
                 FieldError(errors["quantity"])
-                OutlinedTextField(borrowDate, { borrowDate = it }, label = { Text("Tanggal pinjam yyyy-MM-dd") }, enabled = !isSubmitting, singleLine = true)
-                FieldError(errors["borrowDate"])
-                OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Batas kembali yyyy-MM-dd") }, enabled = !isSubmitting, singleLine = true)
-                FieldError(errors["dueDate"])
+                KelotraDateField(
+                    label = "Tanggal pinjam",
+                    displayValue = borrowDate,
+                    onDisplayValueChange = {
+                        borrowDate = it
+                        errors = errors - BorrowingFormValidator.FIELD_BORROW_DATE
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSubmitting,
+                    requiredMessage = "Tanggal pinjam wajib diisi.",
+                    externalError = errors[BorrowingFormValidator.FIELD_BORROW_DATE],
+                )
+                KelotraDateField(
+                    label = "Batas kembali",
+                    displayValue = dueDate,
+                    onDisplayValueChange = {
+                        dueDate = it
+                        errors = errors - BorrowingFormValidator.FIELD_DUE_DATE
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSubmitting,
+                    requiredMessage = "Batas pengembalian wajib diisi.",
+                    externalError = errors[BorrowingFormValidator.FIELD_DUE_DATE],
+                )
                 OutlinedTextField(notes, { notes = it }, label = { Text("Catatan") }, enabled = !isSubmitting)
                 FieldError(errors.values.firstOrNull())
             }
@@ -1173,6 +1199,21 @@ private fun RemoteBorrowingRequestDialog(
             Button(
                 onClick = {
                     if (isSubmitting) return@Button
+                    val dateErrors = mutableMapOf<String, String>()
+                    displayDateValidationError(
+                        display = borrowDate,
+                        requiredMessage = "Tanggal pinjam wajib diisi.",
+                    )?.let { dateErrors[BorrowingFormValidator.FIELD_BORROW_DATE] = it }
+                    displayDateValidationError(
+                        display = dueDate,
+                        requiredMessage = "Batas pengembalian wajib diisi.",
+                    )?.let { dateErrors[BorrowingFormValidator.FIELD_DUE_DATE] = it }
+                    val borrowDateIso = parseDisplayDateToIso(borrowDate)
+                    val dueDateIso = parseDisplayDateToIso(dueDate)
+                    if (borrowDateIso != null && dueDateIso != null && dueDateIso < borrowDateIso) {
+                        dateErrors[BorrowingFormValidator.FIELD_DUE_DATE] =
+                            "Batas pengembalian tidak boleh sebelum tanggal pinjam."
+                    }
                     val form = BorrowingRequestFormData(
                         borrowerId = currentUser.id,
                         borrowerName = currentUser.name,
@@ -1180,13 +1221,14 @@ private fun RemoteBorrowingRequestDialog(
                         eventName = eventName,
                         assetId = asset.id,
                         quantity = quantity.toIntOrNull(),
-                        borrowDate = borrowDate,
-                        dueDate = dueDate,
+                        borrowDate = borrowDateIso.orEmpty(),
+                        dueDate = dueDateIso.orEmpty(),
                         notes = notes,
                     )
                     val validation = RemoteMutationValidator.validateBorrowing(form, asset.availableQuantity)
-                    errors = validation.errors
-                    if (validation.isValid) {
+                    val combinedErrors = validation.errors + dateErrors
+                    errors = combinedErrors
+                    if (combinedErrors.isEmpty()) {
                         onSubmit(form) { isSubmitting = it }
                     }
                 },
@@ -1270,8 +1312,18 @@ private fun RemoteReturnRequestDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("${borrowing.assetName} - ${borrowing.quantity} unit", color = KelotraMuted)
-                OutlinedTextField(returnDate, { returnDate = it }, label = { Text("Tanggal kembali yyyy-MM-dd") }, enabled = !isSubmitting, singleLine = true)
-                FieldError(errors[ReturnFormValidator.FIELD_RETURN_DATE])
+                KelotraDateField(
+                    label = "Tanggal kembali",
+                    displayValue = returnDate,
+                    onDisplayValueChange = {
+                        returnDate = it
+                        errors = errors - ReturnFormValidator.FIELD_RETURN_DATE
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSubmitting,
+                    requiredMessage = "Tanggal pengembalian wajib diisi.",
+                    externalError = errors[ReturnFormValidator.FIELD_RETURN_DATE],
+                )
                 OutlinedTextField(returnedQuantity, { returnedQuantity = it }, label = { Text("Jumlah dikembalikan") }, enabled = !isSubmitting, singleLine = true)
                 FieldError(errors[ReturnFormValidator.FIELD_QUANTITY])
                 ConditionSelector(condition = condition, onConditionSelected = { condition = it }, enabled = !isSubmitting)
@@ -1282,15 +1334,26 @@ private fun RemoteReturnRequestDialog(
             Button(
                 onClick = {
                     if (isSubmitting) return@Button
+                    val dateErrors = mutableMapOf<String, String>()
+                    displayDateValidationError(
+                        display = returnDate,
+                        requiredMessage = "Tanggal pengembalian wajib diisi.",
+                    )?.let { dateErrors[ReturnFormValidator.FIELD_RETURN_DATE] = it }
+                    val returnDateIso = parseDisplayDateToIso(returnDate)
+                    if (returnDateIso != null && returnDateIso < borrowing.borrowDate) {
+                        dateErrors[ReturnFormValidator.FIELD_RETURN_DATE] =
+                            "Tanggal pengembalian tidak boleh sebelum tanggal pinjam."
+                    }
                     val form = ReturnRequestFormData(
-                        returnDate = returnDate,
+                        returnDate = returnDateIso.orEmpty(),
                         returnedQuantity = returnedQuantity.toIntOrNull(),
                         returnCondition = condition,
                         notes = notes,
                     )
                     val validation = RemoteMutationValidator.validateReturnRequest(form, borrowing.quantity, borrowing.borrowDate)
-                    errors = validation.errors
-                    if (validation.isValid) {
+                    val combinedErrors = validation.errors + dateErrors
+                    errors = combinedErrors
+                    if (combinedErrors.isEmpty()) {
                         onSubmit(form) { isSubmitting = it }
                     }
                 },

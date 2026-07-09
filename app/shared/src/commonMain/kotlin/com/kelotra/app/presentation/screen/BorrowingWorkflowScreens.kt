@@ -39,6 +39,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kelotra.app.core.date.currentKelotraDate
+import com.kelotra.app.core.date.displayDateValidationError
+import com.kelotra.app.core.date.formatIsoDateToDisplay
+import com.kelotra.app.core.date.parseDisplayDateToIso
 import com.kelotra.app.data.InMemoryInventoryRepository
 import com.kelotra.app.data.RepositoryResult
 import com.kelotra.app.domain.model.Asset
@@ -58,6 +62,7 @@ import com.kelotra.app.presentation.component.AssetConditionChip
 import com.kelotra.app.presentation.component.InfoGrid
 import com.kelotra.app.presentation.component.KelotraDialog
 import com.kelotra.app.presentation.component.KelotraDialogType
+import com.kelotra.app.presentation.component.KelotraDateField
 import com.kelotra.app.presentation.component.LabelChip
 import com.kelotra.app.presentation.component.PageHeader
 import com.kelotra.app.presentation.component.SectionCard
@@ -964,8 +969,8 @@ private fun BorrowingCard(
             InfoGrid(
                 items = listOf(
                     "Jumlah" to borrowing.quantity.toString(),
-                    "Pinjam" to borrowing.borrowDate,
-                    "Batas kembali" to borrowing.dueDate,
+                    "Pinjam" to formatIsoDateToDisplay(borrowing.borrowDate),
+                    "Batas kembali" to formatIsoDateToDisplay(borrowing.dueDate),
                     "Kontak" to borrowing.borrowerContact,
                 ),
             )
@@ -1000,8 +1005,8 @@ private fun BorrowingRequestDialog(
     var contact by remember(asset) { mutableStateOf("") }
     var eventName by remember(asset) { mutableStateOf("") }
     var quantity by remember(asset) { mutableStateOf("1") }
-    var borrowDate by remember(asset) { mutableStateOf("2026-07-05") }
-    var dueDate by remember(asset) { mutableStateOf("2026-07-07") }
+    var borrowDate by remember(asset) { mutableStateOf(currentKelotraDate().toDisplayString()) }
+    var dueDate by remember(asset) { mutableStateOf(currentKelotraDate().toDisplayString()) }
     var notes by remember(asset) { mutableStateOf("") }
     var errors by remember(asset) { mutableStateOf(emptyMap<String, String>()) }
 
@@ -1043,31 +1048,36 @@ private fun BorrowingRequestDialog(
                     singleLine = true,
                 )
                 FieldError(errors[BorrowingFormValidator.FIELD_EVENT_NAME])
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextField(
-                        value = quantity,
-                        onValueChange = { quantity = it.onlyDigits() },
-                        label = { Text("Jumlah") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                    TextField(
-                        value = borrowDate,
-                        onValueChange = { borrowDate = it },
-                        label = { Text("Tanggal pinjam") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                }
-                FieldError(errors[BorrowingFormValidator.FIELD_QUANTITY] ?: errors[BorrowingFormValidator.FIELD_BORROW_DATE])
                 TextField(
-                    value = dueDate,
-                    onValueChange = { dueDate = it },
-                    label = { Text("Batas pengembalian") },
+                    value = quantity,
+                    onValueChange = { quantity = it.onlyDigits() },
+                    label = { Text("Jumlah") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
-                FieldError(errors[BorrowingFormValidator.FIELD_DUE_DATE])
+                FieldError(errors[BorrowingFormValidator.FIELD_QUANTITY])
+                KelotraDateField(
+                    label = "Tanggal pinjam",
+                    displayValue = borrowDate,
+                    onDisplayValueChange = {
+                        borrowDate = it
+                        errors = errors - BorrowingFormValidator.FIELD_BORROW_DATE
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    requiredMessage = "Tanggal pinjam wajib diisi.",
+                    externalError = errors[BorrowingFormValidator.FIELD_BORROW_DATE],
+                )
+                KelotraDateField(
+                    label = "Batas pengembalian",
+                    displayValue = dueDate,
+                    onDisplayValueChange = {
+                        dueDate = it
+                        errors = errors - BorrowingFormValidator.FIELD_DUE_DATE
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    requiredMessage = "Batas pengembalian wajib diisi.",
+                    externalError = errors[BorrowingFormValidator.FIELD_DUE_DATE],
+                )
                 TextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -1080,6 +1090,21 @@ private fun BorrowingRequestDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val dateErrors = mutableMapOf<String, String>()
+                    displayDateValidationError(
+                        display = borrowDate,
+                        requiredMessage = "Tanggal pinjam wajib diisi.",
+                    )?.let { dateErrors[BorrowingFormValidator.FIELD_BORROW_DATE] = it }
+                    displayDateValidationError(
+                        display = dueDate,
+                        requiredMessage = "Batas pengembalian wajib diisi.",
+                    )?.let { dateErrors[BorrowingFormValidator.FIELD_DUE_DATE] = it }
+                    val borrowDateIso = parseDisplayDateToIso(borrowDate)
+                    val dueDateIso = parseDisplayDateToIso(dueDate)
+                    if (borrowDateIso != null && dueDateIso != null && dueDateIso < borrowDateIso) {
+                        dateErrors[BorrowingFormValidator.FIELD_DUE_DATE] =
+                            "Batas pengembalian tidak boleh sebelum tanggal pinjam."
+                    }
                     val form = BorrowingRequestFormData(
                         borrowerId = currentUser.id,
                         borrowerName = borrowerName,
@@ -1087,16 +1112,17 @@ private fun BorrowingRequestDialog(
                         eventName = eventName,
                         assetId = asset.id,
                         quantity = quantity.toIntOrNull(),
-                        borrowDate = borrowDate,
-                        dueDate = dueDate,
+                        borrowDate = borrowDateIso.orEmpty(),
+                        dueDate = dueDateIso.orEmpty(),
                         notes = notes,
                     )
                     val validation = BorrowingFormValidator.validate(form, asset.availableQuantity)
-                    if (validation.isValid) {
+                    val combinedErrors = validation.errors + dateErrors
+                    if (combinedErrors.isEmpty()) {
                         onSubmit(form)
                     } else {
-                        errors = validation.errors
-                        onValidationError(validation.errors)
+                        errors = combinedErrors
+                        onValidationError(combinedErrors)
                     }
                 },
                 shape = RoundedCornerShape(8.dp),
@@ -1119,7 +1145,7 @@ private fun ReturnRequestDialog(
     onValidationError: (Map<String, String>) -> Unit,
     onSubmit: (ReturnRequestFormData) -> Unit,
 ) {
-    var returnDate by remember(borrowing) { mutableStateOf("2026-07-08") }
+    var returnDate by remember(borrowing) { mutableStateOf(currentKelotraDate().toDisplayString()) }
     var returnedQuantity by remember(borrowing) { mutableStateOf(borrowing.quantity.toString()) }
     var condition by remember(borrowing) { mutableStateOf(AssetCondition.GOOD) }
     var notes by remember(borrowing) { mutableStateOf("") }
@@ -1139,14 +1165,17 @@ private fun ReturnRequestDialog(
                         "Jumlah pinjam" to borrowing.quantity.toString(),
                     ),
                 )
-                TextField(
-                    value = returnDate,
-                    onValueChange = { returnDate = it },
-                    label = { Text("Tanggal pengembalian") },
+                KelotraDateField(
+                    label = "Tanggal pengembalian",
+                    displayValue = returnDate,
+                    onDisplayValueChange = {
+                        returnDate = it
+                        errors = errors - ReturnFormValidator.FIELD_RETURN_DATE
+                    },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+                    requiredMessage = "Tanggal pengembalian wajib diisi.",
+                    externalError = errors[ReturnFormValidator.FIELD_RETURN_DATE],
                 )
-                FieldError(errors[ReturnFormValidator.FIELD_RETURN_DATE])
                 TextField(
                     value = returnedQuantity,
                     onValueChange = { returnedQuantity = it.onlyDigits() },
@@ -1176,18 +1205,29 @@ private fun ReturnRequestDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val dateErrors = mutableMapOf<String, String>()
+                    displayDateValidationError(
+                        display = returnDate,
+                        requiredMessage = "Tanggal pengembalian wajib diisi.",
+                    )?.let { dateErrors[ReturnFormValidator.FIELD_RETURN_DATE] = it }
+                    val returnDateIso = parseDisplayDateToIso(returnDate)
+                    if (returnDateIso != null && returnDateIso < borrowing.borrowDate) {
+                        dateErrors[ReturnFormValidator.FIELD_RETURN_DATE] =
+                            "Tanggal pengembalian tidak boleh sebelum tanggal pinjam."
+                    }
                     val form = ReturnRequestFormData(
-                        returnDate = returnDate,
+                        returnDate = returnDateIso.orEmpty(),
                         returnedQuantity = returnedQuantity.toIntOrNull(),
                         returnCondition = condition,
                         notes = notes,
                     )
                     val validation = ReturnFormValidator.validateRequest(form, borrowing.quantity)
-                    if (validation.isValid) {
+                    val combinedErrors = validation.errors + dateErrors
+                    if (combinedErrors.isEmpty()) {
                         onSubmit(form)
                     } else {
-                        errors = validation.errors
-                        onValidationError(validation.errors)
+                        errors = combinedErrors
+                        onValidationError(combinedErrors)
                     }
                 },
                 shape = RoundedCornerShape(8.dp),
@@ -1227,7 +1267,7 @@ private fun ReturnVerificationDialog(
                         "Aset" to borrowing.assetName,
                         "Peminjam" to borrowing.borrowerName,
                         "Jumlah pinjam" to borrowing.quantity.toString(),
-                        "Tanggal kembali" to (borrowing.returnDate ?: "-"),
+                        "Tanggal kembali" to borrowing.returnDate?.let(::formatIsoDateToDisplay).orEmpty().ifBlank { "-" },
                     ),
                 )
                 TextField(
@@ -1306,9 +1346,9 @@ private fun BorrowingDetailDialog(
                         "Kontak" to borrowing.borrowerContact,
                         "Kegiatan" to borrowing.eventName,
                         "Jumlah" to borrowing.quantity.toString(),
-                        "Tanggal pinjam" to borrowing.borrowDate,
-                        "Batas kembali" to borrowing.dueDate,
-                        "Tanggal kembali" to (borrowing.returnDate ?: "-"),
+                        "Tanggal pinjam" to formatIsoDateToDisplay(borrowing.borrowDate),
+                        "Batas kembali" to formatIsoDateToDisplay(borrowing.dueDate),
+                        "Tanggal kembali" to borrowing.returnDate?.let(::formatIsoDateToDisplay).orEmpty().ifBlank { "-" },
                     ),
                 )
                 SectionCard(title = "Status timeline") {

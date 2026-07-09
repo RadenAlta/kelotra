@@ -1,5 +1,6 @@
 package com.kelotra.app.domain.validation
 
+import com.kelotra.app.core.date.isValidIsoDate
 import com.kelotra.app.domain.model.AssetCondition
 import com.kelotra.app.domain.model.BorrowingRequestFormData
 import com.kelotra.app.domain.model.ReturnRequestFormData
@@ -113,15 +114,15 @@ object BorrowingFormValidator {
 
         if (borrowDate.isBlank()) {
             errors[FIELD_BORROW_DATE] = "Tanggal pinjam wajib diisi."
-        } else if (!borrowDate.isIsoDateLike()) {
+        } else if (!isValidIsoDate(borrowDate)) {
             errors[FIELD_BORROW_DATE] = "Tanggal pinjam harus berformat yyyy-MM-dd."
         }
         if (dueDate.isBlank()) {
             errors[FIELD_DUE_DATE] = "Batas pengembalian wajib diisi."
-        } else if (!dueDate.isIsoDateLike()) {
+        } else if (!isValidIsoDate(dueDate)) {
             errors[FIELD_DUE_DATE] = "Batas pengembalian harus berformat yyyy-MM-dd."
         }
-        if (borrowDate.isIsoDateLike() && dueDate.isIsoDateLike() && dueDate < borrowDate) {
+        if (isValidIsoDate(borrowDate) && isValidIsoDate(dueDate) && dueDate < borrowDate) {
             errors[FIELD_DUE_DATE] = "Batas pengembalian tidak boleh sebelum tanggal pinjam."
         }
 
@@ -147,7 +148,7 @@ object ReturnFormValidator {
         val returnDate = form.returnDate.trim()
         if (returnDate.isBlank()) {
             errors[FIELD_RETURN_DATE] = "Tanggal pengembalian wajib diisi."
-        } else if (!returnDate.isIsoDateLike()) {
+        } else if (!isValidIsoDate(returnDate)) {
             errors[FIELD_RETURN_DATE] = "Tanggal pengembalian harus berformat yyyy-MM-dd."
         }
         val returnedQuantity = form.returnedQuantity
@@ -172,19 +173,4 @@ object ReturnFormValidator {
 
         return ValidationResult(errors)
     }
-}
-
-private fun String.isIsoDateLike(): Boolean {
-    val value = trim()
-    if (value.length != 10 || value[4] != '-' || value[7] != '-') {
-        return false
-    }
-
-    val year = value.substring(0, 4)
-    val month = value.substring(5, 7).toIntOrNull() ?: return false
-    val day = value.substring(8, 10).toIntOrNull() ?: return false
-
-    return year.all { it.isDigit() } &&
-        month in 1..12 &&
-        day in 1..31
 }

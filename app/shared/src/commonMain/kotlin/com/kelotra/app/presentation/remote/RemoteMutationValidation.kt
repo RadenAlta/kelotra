@@ -1,5 +1,6 @@
 package com.kelotra.app.presentation.remote
 
+import com.kelotra.app.core.date.isValidIsoDate
 import com.kelotra.app.domain.model.BorrowingRequestFormData
 import com.kelotra.app.domain.model.ReturnRequestFormData
 import com.kelotra.app.domain.model.ReturnVerificationFormData
@@ -45,8 +46,8 @@ object RemoteMutationValidator {
         val normalizedBorrowDate = borrowDate.trim()
 
         if (
-            returnDate.isIsoDateLike() &&
-            normalizedBorrowDate.isIsoDateLike() &&
+            isValidIsoDate(returnDate) &&
+            isValidIsoDate(normalizedBorrowDate) &&
             returnDate < normalizedBorrowDate
         ) {
             errors[ReturnFormValidator.FIELD_RETURN_DATE] = "Tanggal pengembalian tidak boleh sebelum tanggal pinjam."
@@ -71,19 +72,4 @@ object RemoteMutationValidator {
         }
         return ValidationResult(errors)
     }
-}
-
-private fun String.isIsoDateLike(): Boolean {
-    val value = trim()
-    if (value.length != 10 || value[4] != '-' || value[7] != '-') {
-        return false
-    }
-
-    val year = value.substring(0, 4)
-    val month = value.substring(5, 7).toIntOrNull() ?: return false
-    val day = value.substring(8, 10).toIntOrNull() ?: return false
-
-    return year.all { it.isDigit() } &&
-        month in 1..12 &&
-        day in 1..31
 }
