@@ -206,3 +206,86 @@ Yang belum berhasil dijalankan:
 | Backend mati melalui UI | NOT RUN | Mapping network telah dicakup test otomatis, belum diuji melalui UI |
 | Session expired melalui UI | NOT RUN | Pembersihan session dicakup test otomatis, belum diuji melalui UI |
 | Verify `DAMAGED`/`LOST` melalui UI | NOT RUN | Payload ketiga kondisi dicakup MockEngine; belum diuji melalui klik UI |
+
+## Eksekusi Phase 2D-2 - 10-11 Juli 2026
+
+Phase 2D-2 berfokus pada manual UI regression dan stabilisasi loading Web. Pengujian dilakukan melalui browser lokal untuk Web/Wasm dan fallback Web JS. Karena Compose Multiplatform Web merender UI melalui surface Compose, hasil manual lebih banyak diverifikasi lewat screenshot dan interaksi visual daripada inspeksi DOM.
+
+### Loading Web dan Fallback JS
+
+| Area | Hasil | Catatan |
+|---|---|---|
+| Web/Wasm development | PASS | Mode chooser Kelotra tampil di `http://127.0.0.1:8080` |
+| Web/JS fallback build | PASS | `:app:webApp:jsBrowserDevelopmentExecutable` berhasil setelah `kotlin-js-store/yarn.lock` diperbarui |
+| Web/JS fallback run | PASS | Fallback JS tampil pada port development berikutnya, termasuk `8081` dan `8082` saat port sebelumnya dipakai |
+| Webpack warning | PASS WITH WARNING | Warning `Critical dependency: the request of a dependency is an expression` tidak memblokir UI |
+| CORS port fallback `8082` | OBSERVED | Server API dari `8082` menampilkan popup "Server tidak dapat dijangkau" karena origin belum masuk `CORS_ALLOWED_ORIGINS` |
+
+### Local Demo UI
+
+| ID | Hasil | Catatan |
+|---|---|---|
+| LD-01 | PASS | Local Demo dapat dibuka dari mode chooser |
+| LD-02 | PASS | Role selector Admin dan Anggota tersedia |
+| LD-03 | PASS | Admin dapat membuka Dashboard dan Data Aset lokal |
+| LD-07 | PASS | Reset demo memunculkan dialog konfirmasi dan mempertahankan role aktif |
+| LD-09 | PASS | Setelah logout Local Demo, tombol "Kembali ke pilihan mode" tersedia sehingga user tidak terjebak di role selector |
+| LD-04 | PARTIAL | Workflow lokal tidak diklik penuh dari pinjam sampai verify pada fase ini |
+| LD-05 | NOT RUN | Refresh browser untuk snapshot demo belum diuji ulang penuh |
+| LD-08 | NOT RUN | Isolasi reset terhadap PostgreSQL sudah dicakup test sebelumnya, belum diuji manual ulang |
+
+### Server API Admin UI
+
+| ID | Hasil | Catatan |
+|---|---|---|
+| AD-01 | PASS | Login Admin berhasil setelah session API bersih |
+| AD-02 | PASS | Sidebar Admin tampil, menu Member tidak terlihat |
+| AD-04 | PASS | Kategori uji `UI Regression 2D2 1007B` berhasil dibuat dan diedit |
+| AD-06 | PASS | Aset uji `Aset UI Regression 2D2 1007B` berhasil dibuat dan diedit |
+| AD-07 | PARTIAL | Daftar Peminjaman terlihat, tetapi approve/reject tidak selesai diklik pada fase ini |
+| AD-09 | PARTIAL | Halaman Pengembalian tersedia dari navigation, tetapi verify return tidak selesai diklik pada fase ini |
+| AD-12 | PASS | Dashboard dan Laporan membaca data backend terbaru |
+| AD-14 | NOT AVAILABLE | Tidak ada menu Notifikasi untuk Admin pada navigation saat ini |
+
+### Server API Member UI
+
+| ID | Hasil | Catatan |
+|---|---|---|
+| MB-01 | PASS | Login Member berhasil |
+| MB-02 | PASS | Menu dan aksi Admin tidak terlihat |
+| MB-03 | PASS | Jelajahi Aset menampilkan data backend dan tombol Ajukan Peminjaman |
+| MB-05 | PASS | Borrowing baru berhasil dibuat dan tampil di Peminjaman Saya |
+| ER-01 | PASS | Duplicate borrowing menampilkan popup active borrowing berbahasa Indonesia |
+| MB-08 | PASS | Notifikasi pengajuan tampil pada halaman Notifikasi |
+| MB-06 | PARTIAL | Status pending terlihat, tetapi status setelah approval belum diverifikasi manual di UI pada fase ini |
+| MB-07 | NOT RUN | Return request belum diklik manual pada fase ini |
+
+### Date Picker dan Format Tanggal
+
+| ID | Hasil | Catatan |
+|---|---|---|
+| DT-01 | PASS | Field kosong menampilkan placeholder `dd-MM-yyyy` |
+| DT-03 | PASS | Input `2026-07-09` ditolak dengan pesan format `dd-MM-yyyy` |
+| DT-04 | PASS | Input `31-02-2026` ditolak dengan pesan "Tanggal tidak valid." |
+| DT-05 | PASS | Due date sebelum tanggal pinjam ditolak |
+| DT-06 | PARTIAL | Dialog kalender terbuka dengan bulan, tahun, grid tanggal, Batal, dan Pilih; pemilihan tanggal dari grid belum diverifikasi ulang sampai submit |
+| DT-07 | PARTIAL | Borrowing create memakai ISO di DTO dari test otomatis; return request belum diuji manual ulang |
+| DT-08 | PASS | List/detail peminjaman utama menampilkan tanggal `dd-MM-yyyy` |
+
+### Error dan Session
+
+| ID | Hasil | Catatan |
+|---|---|---|
+| ER-06 | PARTIAL | CORS/port mismatch menampilkan "Server tidak dapat dijangkau"; skenario backend dimatikan lalu Retry belum dijalankan lengkap |
+| ER-07 | PASS | Session API lama yang invalid menampilkan "Sesi Berakhir" dan kembali ke Login API |
+| LG-01 | PASS | Logout Local Demo tidak menghapus session API |
+| LG-02 | PASS | Logout Server API hanya menghapus session API |
+
+### Platform Belum Diuji Manual
+
+| Area | Hasil | Catatan |
+|---|---|---|
+| Android emulator/device | NOT RUN | Build APK diverifikasi, tetapi aplikasi belum dijalankan manual pada emulator/device |
+| iOS | NOT RUN | Tidak diverifikasi di Windows |
+
+Data uji yang mungkin tertinggal di PostgreSQL lokal: kategori `UI Regression 2D2 1007B`, aset `Aset UI Regression 2D2 1007B`, dan satu borrowing pending dari user Member. Data ini aman sebagai seed regression lokal, tetapi dapat dihapus manual oleh Admin bila tidak dibutuhkan.

@@ -69,33 +69,44 @@ fun KelotraDateField(
     }
     val visibleError = externalError ?: localError
 
-    OutlinedTextField(
-        value = displayValue,
-        onValueChange = { input ->
-            val normalized = input.take(MAX_DISPLAY_DATE_LENGTH)
-            onDisplayValueChange(normalized)
-            onIsoValueChange(parseDisplayDateToIso(normalized))
-        },
-        modifier = modifier.onFocusChanged { focusState ->
-            if (!focusState.isFocused && displayValue.isNotBlank()) {
-                validateManualInput = true
-            }
-        },
-        label = { Text(label) },
-        placeholder = { Text("dd-MM-yyyy") },
-        trailingIcon = {
-            IconButton(
-                onClick = { showCalendar = true },
-                enabled = enabled,
-            ) {
-                CalendarGlyph(tint = if (enabled) KelotraGreen else KelotraMuted)
-            }
-        },
-        isError = visibleError != null,
-        supportingText = visibleError?.let { message -> { Text(message) } },
-        enabled = enabled,
-        singleLine = true,
-    )
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (visibleError != null) MaterialTheme.colorScheme.error else KelotraMuted,
+        )
+        OutlinedTextField(
+            value = displayValue,
+            onValueChange = { input ->
+                val normalized = input.take(MAX_DISPLAY_DATE_LENGTH)
+                onDisplayValueChange(normalized)
+                onIsoValueChange(parseDisplayDateToIso(normalized))
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focusState ->
+                    if (!focusState.isFocused && displayValue.isNotBlank()) {
+                        validateManualInput = true
+                    }
+                },
+            placeholder = { Text("dd-MM-yyyy") },
+            trailingIcon = {
+                IconButton(
+                    onClick = { showCalendar = true },
+                    enabled = enabled,
+                ) {
+                    CalendarGlyph(tint = if (enabled) KelotraGreen else KelotraMuted)
+                }
+            },
+            isError = visibleError != null,
+            supportingText = visibleError?.let { message -> { Text(message) } },
+            enabled = enabled,
+            singleLine = true,
+        )
+    }
 
     if (showCalendar) {
         KelotraCalendarDialog(

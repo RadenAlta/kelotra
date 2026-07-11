@@ -82,7 +82,9 @@ fun KelotraApp() {
             null -> ModeChooserScreen(
                 onModeSelected = { selectedMode = it },
             )
-            KelotraDataMode.LOCAL_DEMO -> LocalDemoApp()
+            KelotraDataMode.LOCAL_DEMO -> LocalDemoApp(
+                onBackToModeChooser = { selectedMode = null },
+            )
             KelotraDataMode.SERVER_API -> ServerApiApp(
                 onBackToModeChooser = { selectedMode = null },
             )
@@ -91,7 +93,9 @@ fun KelotraApp() {
 }
 
 @Composable
-private fun LocalDemoApp() {
+private fun LocalDemoApp(
+    onBackToModeChooser: () -> Unit,
+) {
     val repository = remember { KelotraAppContainer.repository }
     val repositoryState by repository.state.collectAsState()
     val restoredUser = remember {
@@ -109,6 +113,7 @@ private fun LocalDemoApp() {
                 repository.setCurrentUserRole(selectedUser.role)
                 selectedDestination = KelotraDestination.startDestination(selectedUser.role)
             },
+            onBackToModeChooser = onBackToModeChooser,
         )
         return
     }

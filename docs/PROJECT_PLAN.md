@@ -435,3 +435,26 @@ Server API sudah menjadi full workflow MVP lokal. Batasan yang sengaja tetap ada
 - belum ada deployment production;
 - belum ada export PDF/Excel;
 - iOS tetap perlu diverifikasi di macOS.
+
+## 12. Phase 2D-2 - Manual UI Regression dan Web Loading
+
+Fokus Phase 2D-2 adalah memverifikasi loading Web, fallback JS, flow UI utama, dan regresi UX tanpa menambah fitur besar.
+
+Status:
+
+- Web/Wasm development berhasil menampilkan aplikasi.
+- Web/JS fallback berhasil dibangun dan dijalankan.
+- Local Demo tetap berjalan tanpa backend dan tetap memakai local persistence.
+- Server API mode tetap memakai backend Ktor + PostgreSQL.
+- Logout Local Demo diperbaiki agar user bisa kembali ke pilihan mode.
+- Placeholder tanggal `dd-MM-yyyy` dibuat eksplisit pada reusable date field.
+- Manual UI Admin sudah mencakup login, dashboard, kategori, aset, peminjaman list, dan laporan.
+- Manual UI Member sudah mencakup login, jelajah aset, ajukan peminjaman, duplicate borrowing error, peminjaman saya, dan notifikasi.
+
+Batasan yang masih terbuka:
+
+- approve-return penuh lewat klik UI masih perlu satu sesi regression lanjutan;
+- skenario backend benar-benar mati lalu Retry belum diuji lengkap;
+- Android emulator/device belum diuji manual, walaupun build APK diverifikasi;
+- iOS tetap perlu diverifikasi di macOS;
+- port fallback Web baru perlu diselaraskan dengan `CORS_ALLOWED_ORIGINS` untuk Server API.

@@ -48,6 +48,7 @@ fun MemberHomeScreen(
     assets: List<Asset> = DummyKelotraData.assets,
     borrowings: List<Borrowing> = emptyList(),
     notificationCount: Int = 0,
+    activityLabel: String = "Demo lokal",
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(20.dp),
 ) {
@@ -100,7 +101,7 @@ fun MemberHomeScreen(
         item {
             SectionCard(
                 title = "Aktivitas untuk Anda",
-                trailing = "Demo lokal",
+                trailing = activityLabel,
             ) {
                 DummyKelotraData.recentActivities.take(3).forEachIndexed { index, activity ->
                     ActivityRow(activity = activity)

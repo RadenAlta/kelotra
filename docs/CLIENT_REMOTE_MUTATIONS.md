@@ -15,6 +15,21 @@ Phase 2D-1 berfokus pada stabilisasi, audit full workflow, dan bug fixing tanpa 
 
 Local Demo dan Server API tetap terpisah. Server API sudah mendukung full workflow MVP lokal, tetapi belum memiliki offline sync, deployment production, WebSocket/polling, atau export PDF/Excel.
 
+## Update Phase 2D-2
+
+Phase 2D-2 memverifikasi manual UI regression pada Web/Wasm dan fallback Web JS. Hasil penting:
+
+- Web/Wasm berhasil menampilkan mode chooser dan flow utama.
+- Web/JS fallback berhasil dibangun dan dijalankan setelah `kotlin-js-store/yarn.lock` diperbarui.
+- Local Demo tetap berjalan terpisah dari Server API.
+- Logout Local Demo diperbaiki agar user dapat kembali ke pilihan mode.
+- Field tanggal kosong kini menampilkan placeholder `dd-MM-yyyy` secara jelas.
+- Mutation remote Admin untuk kategori dan aset berhasil diuji manual.
+- Mutation remote Member untuk create borrowing dan duplicate borrowing berhasil diuji manual.
+- Full approve-return workflow melalui klik UI masih partial pada fase ini; workflow API penuh sudah dicakup pada Phase 2D-1.
+
+Catatan Web: jika fallback JS berjalan pada port baru seperti `8082`, tambahkan origin itu ke `CORS_ALLOWED_ORIGINS`. Tanpa origin tersebut, Server API akan menampilkan popup "Server tidak dapat dijangkau" walaupun backend sehat.
+
 ## Tujuan
 
 Server API mode tidak lagi hanya read-only untuk workflow utama. Aksi Admin dan Member sekarang memanggil backend Ktor + PostgreSQL melalui remote repository.
