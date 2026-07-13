@@ -213,3 +213,11 @@ Setelah fix manifest, Android emulator dapat login Member, membaca Beranda, memb
 Status mutation Android:
 
 - Create borrowing Android: PARTIAL. Form terbuka dan field tanggal `dd-MM-yyyy` tampil, tetapi input otomatis emulator menggeser field sehingga form dibatalkan. Jangan klaim PASS sampai pengajuan berhasil dikirim lewat klik/tap bersih.
+
+## Link Portfolio Phase 2D-4
+
+- [README root](../README.md) merangkum cara menjalankan Server API dan client.
+- [PROJECT_STATUS.md](PROJECT_STATUS.md) mencatat status Web, Android, iOS, dan warning.
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md) menyediakan narasi mutation workflow.
+- [SCREENSHOT_GUIDE.md](SCREENSHOT_GUIDE.md) mencantumkan screenshot form borrowing, date picker, approve, return, dan notifikasi.
+- [DEV_DATA_CLEANUP.md](DEV_DATA_CLEANUP.md) menjelaskan cleanup data regression tanpa hard delete.

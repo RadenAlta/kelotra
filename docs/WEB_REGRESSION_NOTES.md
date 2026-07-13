@@ -165,3 +165,11 @@ Warning yang masih diterima:
 - Warning iOS disabled di Windows.
 - Warning Webpack `Critical dependency: the request of a dependency is an expression`.
 - Warning Gradle/npm aggregated bila muncul pada build Web.
+
+## Link Portfolio Phase 2D-4
+
+- [README root](../README.md): quick start dan ringkasan project.
+- [PROJECT_STATUS.md](PROJECT_STATUS.md): status verified/partial/not run.
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md): alur presentasi portfolio.
+- [SCREENSHOT_GUIDE.md](SCREENSHOT_GUIDE.md): daftar screenshot Web dan Android.
+- [DEV_DATA_CLEANUP.md](DEV_DATA_CLEANUP.md): panduan data regression development.

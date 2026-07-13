@@ -493,3 +493,24 @@ Prioritas berikutnya:
 - Tambahkan test UI/instrumented kecil untuk Android Server API login dan form borrowing bila tooling sudah siap.
 - Verifikasi iOS di macOS/Xcode.
 - Setelah stabil, rancang offline/cache server mode secara terpisah tanpa mencampur Local Demo.
+
+## 14. Phase 2D-4 - Portfolio Polish dan Dokumentasi Demo
+
+Fokus Phase 2D-4 adalah membuat project mudah dijalankan, mudah dipresentasikan, dan jujur tentang status teknis.
+
+Dokumen portfolio:
+
+- [README root](../README.md): ringkasan project, fitur, quick start, akun demo, status, batasan, dan roadmap.
+- [docs/README.md](README.md): index dokumentasi.
+- [PROJECT_STATUS.md](PROJECT_STATUS.md): status verified, partial, not run, warning, dan fitur yang belum termasuk.
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md): naskah demo 5-7 menit.
+- [SCREENSHOT_GUIDE.md](SCREENSHOT_GUIDE.md): daftar screenshot portfolio Web dan Android.
+- [DEV_DATA_CLEANUP.md](DEV_DATA_CLEANUP.md): panduan cleanup data regression development yang aman.
+
+Klaim yang tetap dijaga:
+
+- iOS belum diverifikasi manual pada Windows.
+- Android submit borrowing belum PASS.
+- Return condition `DAMAGED` dan `LOST` belum PASS manual UI.
+- Local Demo dan Server API tetap terpisah.
+- Tidak ada offline sync, WebSocket/polling, export PDF/Excel, QR scanner, upload foto, atau deployment production pada phase ini.

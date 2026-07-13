@@ -377,3 +377,13 @@ Lingkungan:
 | Web/JS fallback | BUILD ONLY | Build final dijalankan, manual interactive utama memakai Wasm |
 | Android emulator | PASS/PARTIAL | Login/read/navigation/logout/local demo PASS; create borrowing Android PARTIAL |
 | iOS | NOT RUN | Membutuhkan macOS/Xcode |
+
+## Dokumen Portfolio Phase 2D-4
+
+Dokumen pendukung portfolio:
+
+- [README root](../README.md) untuk quick start dan ringkasan project.
+- [PROJECT_STATUS.md](PROJECT_STATUS.md) untuk status verified, partial, not run, dan known warnings.
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md) untuk naskah demo 5-7 menit.
+- [SCREENSHOT_GUIDE.md](SCREENSHOT_GUIDE.md) untuk daftar screenshot portfolio.
+- [DEV_DATA_CLEANUP.md](DEV_DATA_CLEANUP.md) untuk cleanup data regression yang aman.

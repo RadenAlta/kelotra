@@ -1,54 +1,256 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Web, Desktop (JVM), Server.
+# Kelotra - Asset & Inventory Management System
 
-* [/app/iosApp](./app/iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Kelotra adalah aplikasi manajemen aset dan inventaris untuk organisasi, kampus, sekolah, atau kepanitiaan. Project ini dibuat sebagai portfolio Kotlin Multiplatform dengan shared UI Compose Multiplatform, mode demo lokal, dan mode full-stack Server API.
 
-* [/app/shared](./app/shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./app/shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./app/shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./app/shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+## Tech Stack
 
-* [/core](./core/src) is for the code that will be shared between all targets in the project.
-  The most important subfolder is [commonMain](./core/src/commonMain/kotlin). If preferred, you
-  can add code to the platform-specific folders here too.
+- Kotlin Multiplatform
+- Compose Multiplatform
+- Android
+- Web/Wasm
+- Web/JS fallback
+- Desktop target tersedia
+- iOS target tersedia, tetapi belum diverifikasi manual di Windows
+- Ktor Server
+- PostgreSQL
+- Flyway
+- JWT Auth
+- Ktor Client
+- Docker Compose
 
-* [/server](./server/src/main/kotlin) is for the Ktor server application.
+## Fitur Utama
 
-### Running the apps
+### Local Demo
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+- Berjalan tanpa backend.
+- Role Admin dan Anggota.
+- Data dummy lokal.
+- Local persistence browser/perangkat.
+- Reset data demo.
+- Tetap terpisah dari Server API.
 
-- Android app: `./gradlew :app:androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :app:desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :app:desktopApp:run`
-- Server: `./gradlew :server:run`
-- Web app:
-  - Wasm target (faster, modern browsers): `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun`
-  - JS target (slower, supports older browsers): `./gradlew :app:webApp:jsBrowserDevelopmentRun`
-- iOS app: open the [/app/iosApp](./app/iosApp) directory in Xcode and run it from there.
+### Server API
 
-### Running tests
+- Login JWT.
+- Role Admin dan Member.
+- CRUD kategori.
+- CRUD aset.
+- Pengajuan peminjaman.
+- Duplicate borrowing protection.
+- Approval dan reject peminjaman.
+- Return request.
+- Verify return.
+- Notifications.
+- Dashboard.
+- Inventory report.
+- Retry saat backend mati.
+- Session expired handling.
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+## Akun Demo Development
 
-- Android tests: `./gradlew :app:shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :app:shared:jvmTest`
-- Server tests: `./gradlew :server:test`
-- Web tests:
-  - Wasm target: `./gradlew :app:shared:wasmJsTest`
-  - JS target: `./gradlew :app:shared:jsTest`
-- iOS tests: `./gradlew :app:shared:iosSimulatorArm64Test`
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@kelotra.local` | `Kelotra123!` |
+| Member | `nadia@kelotra.local` | `Kelotra123!` |
 
----
+Kredensial di atas hanya untuk local development/demo, bukan production.
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html),
-[Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform/#compose-multiplatform),
-[Kotlin/Wasm](https://kotl.in/wasm/)…
+## Arsitektur Ringkas
 
-We would appreciate your feedback on Compose/Web and Kotlin/Wasm in the public Slack channel [#compose-web](https://slack-chats.kotlinlang.org/c/compose-web).
-If you face any issues, please report them on [YouTrack](https://youtrack.jetbrains.com/newIssue?project=CMP).
+- `app/shared`: shared Compose UI, navigation, screen, component, role/session UI, repository client, dan state presentation.
+- `app/androidApp`: host Android.
+- `app/webApp`: host Web/Wasm dan Web/JS fallback.
+- `app/desktopApp`: host Desktop JVM.
+- `app/iosApp`: host iOS, tersedia tetapi belum diverifikasi manual pada environment Windows.
+- `core`: model/domain yang dapat dipakai lintas target.
+- `server`: backend Ktor JVM.
+- PostgreSQL: persistence server untuk mode Server API.
+- Flyway: migration schema database.
+- Local Demo dan Server API sengaja dipisahkan supaya demo offline tidak tercampur dengan data backend.
+
+## Quick Start Backend Lokal
+
+Jalankan PostgreSQL:
+
+```powershell
+docker compose up -d postgres
+```
+
+Load `.env` ke PowerShell bila file `.env` sudah ada:
+
+```powershell
+Get-Content .env |
+  Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' } |
+  ForEach-Object {
+      $name, $value = $_ -split '=', 2
+      Set-Item -Path "Env:$name" -Value $value
+  }
+```
+
+Set environment development:
+
+```powershell
+$env:APP_ENV = "development"
+$env:SERVER_HOST = "0.0.0.0"
+$env:SERVER_PORT = "8091"
+$env:POSTGRES_HOST = "127.0.0.1"
+$env:POSTGRES_PORT = "5432"
+$env:CORS_ALLOWED_ORIGINS = "http://localhost:8080,http://127.0.0.1:8080,http://localhost:8081,http://127.0.0.1:8081,http://localhost:8082,http://127.0.0.1:8082"
+```
+
+Buat `JWT_SECRET` lokal minimal 32 karakter. Contoh kompatibel PowerShell 5.1:
+
+```powershell
+$bytes = New-Object Byte[] 48
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+Jalankan server:
+
+```powershell
+.\gradlew.bat :server:run --console=plain --stacktrace
+```
+
+Health check:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8091/health
+Invoke-RestMethod http://127.0.0.1:8091/health/db
+```
+
+## Menjalankan Web/Wasm
+
+```powershell
+.\gradlew.bat :app:webApp:wasmJsBrowserDevelopmentRun --console=plain --stacktrace
+```
+
+Buka:
+
+```text
+http://localhost:8080
+```
+
+Jika port berubah ke `8081` atau `8082`, pastikan origin tersebut ada di `CORS_ALLOWED_ORIGINS` sebelum memakai Server API.
+
+## Menjalankan Web/JS Fallback
+
+```powershell
+.\gradlew.bat :app:webApp:jsBrowserDevelopmentRun --console=plain --stacktrace
+```
+
+Fallback JS berguna bila browser atau environment bermasalah dengan Wasm.
+
+## Build Android
+
+```powershell
+.\gradlew.bat :app:androidApp:assembleDebug --console=plain --stacktrace
+```
+
+Untuk emulator Android, backend lokal di laptop diakses dari:
+
+```text
+http://10.0.2.2:8091
+```
+
+## Menjalankan Android Emulator
+
+Contoh dari Windows SDK default:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -list-avds
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Medium_Phone
+```
+
+Install debug build:
+
+```powershell
+.\gradlew.bat :app:androidApp:installDebug --console=plain --stacktrace
+```
+
+Status terakhir: Android emulator berhasil login Member, membaca data, membuka Jelajahi Aset, membuka Peminjaman Saya, logout, dan membuka Local Demo Admin. Submit borrowing Android belum diklaim PASS.
+
+## Menjalankan Test
+
+```powershell
+.\gradlew.bat :app:shared:jvmTest --console=plain --stacktrace
+.\gradlew.bat :server:build --console=plain --stacktrace
+```
+
+Build verifikasi tambahan:
+
+```powershell
+.\gradlew.bat :app:androidApp:assembleDebug --console=plain --stacktrace
+.\gradlew.bat :app:webApp:wasmJsBrowserDevelopmentExecutable --console=plain --stacktrace
+.\gradlew.bat :app:webApp:jsBrowserDevelopmentExecutable --console=plain --stacktrace
+```
+
+## Status Verifikasi
+
+| Area | Status |
+|---|---|
+| Web/Wasm mode chooser | PASS |
+| Web/JS fallback build/run | PASS |
+| Local Demo Web | PASS |
+| Server API Web workflow GOOD | PASS |
+| Backend mati + Retry UI | PASS |
+| Session expired handling | PASS |
+| Android emulator login/read/navigation/logout/local demo | PASS |
+| Android submit borrowing | PARTIAL |
+| Return condition `DAMAGED` dan `LOST` manual UI | PARTIAL |
+| iOS manual | NOT RUN |
+| Production deployment | NOT RUN |
+
+## Batasan Project
+
+- Belum ada offline sync untuk Server API.
+- Belum ada polling atau WebSocket.
+- Belum ada export PDF/Excel.
+- Belum ada QR scanner.
+- Belum ada upload foto aset.
+- Belum ada production deployment.
+- iOS belum diverifikasi manual karena environment pengujian saat ini Windows.
+- Android create borrowing perlu diuji ulang secara manual dengan input emulator/device yang lebih stabil.
+
+## Roadmap Berikutnya
+
+- Bersihkan atau tandai data regression lokal secara aman.
+- Lengkapi manual UI untuk return condition `DAMAGED` dan `LOST`.
+- Tambahkan Android instrumented test untuk login, read data, dan form borrowing.
+- Verifikasi iOS di macOS/Xcode.
+- Rancang cache/offline server mode secara terpisah dari Local Demo.
+- Siapkan deployment production setelah konfigurasi secret, database, dan CORS matang.
+
+## Dokumentasi
+
+Mulai dari index dokumentasi:
+
+- [docs/README.md](docs/README.md)
+
+Dokumen portfolio:
+
+- [Project Status](docs/PROJECT_STATUS.md)
+- [Demo Script](docs/DEMO_SCRIPT.md)
+- [Screenshot Guide](docs/SCREENSHOT_GUIDE.md)
+- [Dev Data Cleanup](docs/DEV_DATA_CLEANUP.md)
+
+## Screenshot Portfolio
+
+Tambahkan screenshot ke folder portfolio yang dipilih, misalnya `docs/screenshots/` atau asset README di repository terpisah.
+
+Rencana screenshot:
+
+- `01-mode-chooser.png`
+- `02-server-login.png`
+- `03-admin-dashboard.png`
+- `04-admin-assets.png`
+- `05-member-browse-assets.png`
+- `06-borrowing-date-picker.png`
+- `07-admin-approve.png`
+- `08-return-request.png`
+- `09-notification-read.png`
+- `10-android-member-home.png`
+
+Panduan lengkap ada di [docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md).
