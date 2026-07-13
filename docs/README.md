@@ -7,6 +7,12 @@ Index ini membantu menemukan dokumen utama project Kelotra.
 - [PROJECT_STATUS.md](PROJECT_STATUS.md): status verifikasi, partial/not run, warning, dan batasan project.
 - [DEMO_SCRIPT.md](DEMO_SCRIPT.md): naskah demo 5-7 menit untuk presentasi portfolio/kampus.
 - [SCREENSHOT_GUIDE.md](SCREENSHOT_GUIDE.md): daftar screenshot yang disarankan untuk portfolio.
+- [screenshots/README.md](screenshots/README.md): status asset screenshot yang sudah atau belum tersedia.
+- [GITHUB_REPOSITORY_COPY.md](GITHUB_REPOSITORY_COPY.md): deskripsi repository, About, topic, dan highlight README.
+- [LINKEDIN_POST.md](LINKEDIN_POST.md): dua versi post LinkedIn untuk publikasi portfolio.
+- [VIDEO_DEMO_OUTLINE.md](VIDEO_DEMO_OUTLINE.md): outline video 3-5 menit dan 5-7 menit.
+- [PORTFOLIO_SUMMARY.md](PORTFOLIO_SUMMARY.md): ringkasan portfolio untuk CV, GitHub, dan interview.
+- [PORTFOLIO_CHECKLIST.md](PORTFOLIO_CHECKLIST.md): checklist final sebelum publikasi.
 - [DEV_DATA_CLEANUP.md](DEV_DATA_CLEANUP.md): panduan membersihkan data regression development secara aman.
 - [PROJECT_PLAN.md](PROJECT_PLAN.md): arsitektur, roadmap, dan catatan fase pengembangan.
 
@@ -37,5 +43,6 @@ Index ini membantu menemukan dokumen utama project Kelotra.
 - Untuk menjalankan project: baca [README root](../README.md).
 - Untuk demo portfolio: baca [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
 - Untuk screenshot portfolio: baca [SCREENSHOT_GUIDE.md](SCREENSHOT_GUIDE.md).
+- Untuk copy publikasi GitHub/LinkedIn: baca [GITHUB_REPOSITORY_COPY.md](GITHUB_REPOSITORY_COPY.md) dan [LINKEDIN_POST.md](LINKEDIN_POST.md).
 - Untuk status jujur terbaru: baca [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - Untuk backend dan database: baca [BACKEND_SETUP.md](BACKEND_SETUP.md).

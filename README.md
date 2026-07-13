@@ -235,22 +235,34 @@ Dokumen portfolio:
 - [Demo Script](docs/DEMO_SCRIPT.md)
 - [Screenshot Guide](docs/SCREENSHOT_GUIDE.md)
 - [Dev Data Cleanup](docs/DEV_DATA_CLEANUP.md)
+- [GitHub Repository Copy](docs/GITHUB_REPOSITORY_COPY.md)
+- [LinkedIn Post](docs/LINKEDIN_POST.md)
+- [Video Demo Outline](docs/VIDEO_DEMO_OUTLINE.md)
+- [Portfolio Summary](docs/PORTFOLIO_SUMMARY.md)
+- [Portfolio Checklist](docs/PORTFOLIO_CHECKLIST.md)
 
-## Screenshot Portfolio
+## Screenshots
 
-Tambahkan screenshot ke folder portfolio yang dipilih, misalnya `docs/screenshots/` atau asset README di repository terpisah.
+Screenshot portfolio ditempatkan di `docs/screenshots/`. Saat ini belum ada screenshot yang di-commit, jadi README tidak menampilkan image link agar tidak broken di GitHub.
 
-Rencana screenshot:
+Checklist screenshot yang perlu diambil:
 
 - `01-mode-chooser.png`
-- `02-server-login.png`
-- `03-admin-dashboard.png`
-- `04-admin-assets.png`
-- `05-member-browse-assets.png`
-- `06-borrowing-date-picker.png`
-- `07-admin-approve.png`
-- `08-return-request.png`
-- `09-notification-read.png`
-- `10-android-member-home.png`
+- `02-local-role-selector.png`
+- `03-local-admin-dashboard.png`
+- `04-local-reset-demo.png`
+- `05-server-login.png`
+- `06-admin-dashboard.png`
+- `08-admin-assets.png`
+- `10-admin-borrowing-pending.png`
+- `11-admin-return-verification.png`
+- `13-member-home.png`
+- `14-member-browse-assets.png`
+- `15-member-borrowing-form-date-picker.png`
+- `17-member-my-borrowings.png`
+- `19-member-notifications.png`
+- `20-error-server-unreachable.png`
+- `22-android-member-login.png`
+- `23-android-member-home.png`
 
-Panduan lengkap ada di [docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md).
+Status file screenshot ada di [docs/screenshots/README.md](docs/screenshots/README.md), dan panduan lengkap ada di [docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md).
