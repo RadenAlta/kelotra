@@ -174,3 +174,42 @@ Lalu login Member, ajukan peminjaman, dan cek Peminjaman Saya.
 - iOS belum diverifikasi di Windows.
 - Production deployment belum dilakukan.
 - Beberapa refresh lintas layar masih berupa fetch ulang saat layar dibuka atau aksi selesai, bukan global state cache.
+
+## Phase 2D-3 Mutation Regression Notes
+
+Tanggal eksekusi: 11-13 Juli 2026.
+
+### Hasil Mutation Web/Wasm
+
+| Workflow | Hasil | Catatan |
+|---|---|---|
+| Create category | PASS | Admin membuat `Kategori UI 2D3-1330` |
+| Create asset | PASS | Admin membuat `Aset UI 2D3-1330` dengan stok 5 |
+| Create borrowing | PASS | Member membuat peminjaman quantity 2 dengan tanggal display `dd-MM-yyyy` |
+| Duplicate borrowing | PASS | Popup active borrowing Indonesia tampil |
+| Approve borrowing | PASS | Admin approve, stok turun dari 5 ke 3 |
+| Return request | PASS | Member memilih tanggal return dari date picker dan submit |
+| Verify return GOOD | PASS | Admin verify GOOD, stok naik dari 3 ke 5 |
+| Mark notification read | PASS | Member menandai notifikasi return verified sebagai dibaca |
+| Backend down + retry | PASS | Network error tidak menghapus session; retry memuat data lagi |
+| Session invalid | PASS | Popup "Sesi Berakhir" tampil dan kembali ke Login API |
+
+### Fix Phase 2D-3
+
+- `RemoteAdminReturnMutationScreen` sebelumnya menghitung empty state memakai `canAdminVerifyReturn()`, tetapi render list masih memfilter `returnRequest != null`.
+- Pada response backend, borrowing yang siap diverifikasi dapat memiliki `borrowingStatus == RETURN_REQUESTED` tanpa objek `returnRequest` lengkap di list response.
+- Filter render sekarang memakai `canAdminVerifyReturn()`.
+- Helper `canAdminVerifyReturn()` sekarang menerima `borrowingStatus == RETURN_REQUESTED` atau `returnRequest.status == PENDING`.
+
+### Android Emulator
+
+Android remote API memakai `http://10.0.2.2:8091`. Phase 2D-3 menemukan bahwa APK perlu deklarasi network dev yang eksplisit:
+
+- `android.permission.INTERNET`
+- `android:usesCleartextTraffic="true"`
+
+Setelah fix manifest, Android emulator dapat login Member, membaca Beranda, membuka Jelajahi Aset, membuka Peminjaman Saya, logout Server API, dan kembali ke Local Demo.
+
+Status mutation Android:
+
+- Create borrowing Android: PARTIAL. Form terbuka dan field tanggal `dd-MM-yyyy` tampil, tetapi input otomatis emulator menggeser field sehingga form dibatalkan. Jangan klaim PASS sampai pengajuan berhasil dikirim lewat klik/tap bersih.

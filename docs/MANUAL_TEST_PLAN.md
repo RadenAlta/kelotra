@@ -289,3 +289,91 @@ Phase 2D-2 berfokus pada manual UI regression dan stabilisasi loading Web. Pengu
 | iOS | NOT RUN | Tidak diverifikasi di Windows |
 
 Data uji yang mungkin tertinggal di PostgreSQL lokal: kategori `UI Regression 2D2 1007B`, aset `Aset UI Regression 2D2 1007B`, dan satu borrowing pending dari user Member. Data ini aman sebagai seed regression lokal, tetapi dapat dihapus manual oleh Admin bila tidak dibutuhkan.
+
+## Eksekusi Phase 2D-3 - 11-13 Juli 2026
+
+Phase 2D-3 berfokus pada final interactive workflow, backend down + retry, session invalid, dan smoke test Android emulator. Baseline awal bersih pada commit/tag `v0.7.1-web-regression`; baseline `:app:shared:jvmTest` berhasil sebelum perubahan.
+
+Lingkungan:
+
+| Area | Nilai |
+|---|---|
+| Browser manual | Codex in-app browser dengan screenshot/klik visual Compose |
+| Web utama | Web/Wasm development |
+| Port Web | `http://localhost:8080` / `http://127.0.0.1:8080` |
+| Backend | Ktor `:server:run` pada port `8091` |
+| CORS | `8080`, `8081`, dan `8082` untuk `localhost` dan `127.0.0.1` |
+| Database | PostgreSQL Docker lokal |
+| Android | AVD `Medium_Phone`, serial `emulator-5554` |
+| iOS | NOT RUN, environment Windows |
+
+### Web Local Demo
+
+| Area | Hasil | Catatan |
+|---|---|---|
+| Mode chooser | PASS | Kelotra menampilkan pilihan Local Demo dan Server API |
+| Local Demo Admin | PASS | Role Admin lokal dapat masuk ke Dashboard |
+| Reset demo | PASS | Dialog konfirmasi reset tampil dan sukses |
+| Logout Local Demo | PASS | Logout kembali ke role selector, lalu tombol kembali ke pilihan mode bekerja |
+| Isolasi Server API | PASS | Local Demo tidak menyentuh session Server API |
+
+### Web Server API Full Workflow
+
+| Area | Hasil | Catatan |
+|---|---|---|
+| Admin bootstrap | PASS | Admin login, membuat kategori `Kategori UI 2D3-1330`, dan aset `Aset UI 2D3-1330` stok 5 |
+| Member borrowing | PASS | Member login, melihat aset, membuat peminjaman quantity 2 dengan tanggal `dd-MM-yyyy`, dan duplicate borrowing memunculkan popup active borrowing |
+| Admin approve | PASS | Pengajuan ditemukan, disetujui, status menjadi dipinjam, stok turun dari 5 ke 3 |
+| Dashboard/laporan setelah approve | PASS | Ringkasan dan aktivitas backend refresh |
+| Member return request | PASS | Peminjaman Saya menampilkan status dipinjam, date picker return memilih tanggal `12-07-2026`, submit return request sukses |
+| Admin verify GOOD | PASS | Pengembalian tampil setelah bug fix, verify GOOD sukses, stok naik dari 3 ke 5 |
+| Dashboard/laporan setelah return | PASS | Aktivitas `RETURN VERIFIED` tampil dan ringkasan stok refresh |
+| Notifikasi read | PASS | Member melihat "Pengembalian berhasil dikonfirmasi" dan tombol Tandai Dibaca sukses |
+| Cleanup | PARTIAL | Data uji `Kategori UI 2D3-1330` dan `Aset UI 2D3-1330` dibiarkan sebagai data regression lokal karena sudah terkait riwayat borrowing |
+
+### Error, Retry, dan Session
+
+| Area | Hasil | Catatan |
+|---|---|---|
+| Backend mati dengan session aktif | PASS | Layar Jelajahi Aset menampilkan "Server tidak dapat dijangkau" dan tombol "Coba lagi" |
+| Retry setelah backend hidup | PASS | Setelah server hidup kembali, tombol "Coba lagi" memuat daftar aset tanpa menghapus session |
+| Session/token invalid | PASS | Session Server API invalid menampilkan popup "Sesi Berakhir" dan kembali ke Login API |
+| Local Demo setelah error Server API | PASS | Local Demo tetap tersedia |
+
+### Return Condition Variation
+
+| Kondisi | Hasil | Catatan |
+|---|---|---|
+| GOOD | PASS | Diuji lewat klik UI Web, stok tersedia bertambah kembali |
+| DAMAGED | PARTIAL | Dicakup test/API sebelumnya; tidak diklik manual pada Phase 2D-3 |
+| LOST | PARTIAL | Dicakup test/API sebelumnya; tidak diklik manual pada Phase 2D-3 |
+
+### Android Emulator
+
+| Area | Hasil | Catatan |
+|---|---|---|
+| AVD boot | PASS | `Medium_Phone` boot sebagai `emulator-5554` |
+| Install APK | PASS | `:app:androidApp:installDebug` berhasil |
+| Launch app | PASS | Mode chooser tampil |
+| Server API login Member | PASS | Setelah fix manifest Android, login Nadia berhasil melalui `http://10.0.2.2:8091` |
+| Daftar aset | PASS | Tab Aset/Jelajahi Aset memuat aset backend dan tombol Ajukan Peminjaman |
+| Peminjaman Saya | PASS | Tab Pinjam memuat data peminjaman backend |
+| Logout Server API | PASS | Dialog logout tampil dan kembali ke mode chooser |
+| Local Demo | PASS | Local Demo Admin membuka Dashboard lokal |
+| Ajukan borrowing Android | PARTIAL | Form terbuka, tetapi input otomatis emulator menggeser field; form dibatalkan agar tidak mengirim data buruk |
+
+### Bug yang Ditemukan dan Diperbaiki
+
+| Bug | Fix |
+|---|---|
+| Layar Pengembalian Admin Web kosong walaupun borrowing sudah `RETURN_REQUESTED` | Filter list di `RemoteAdminReturnMutationScreen` sekarang memakai `canAdminVerifyReturn()` dan tidak mewajibkan `returnRequest != null` |
+| Android Server API gagal menjangkau HTTP dev backend | Manifest Android menambahkan `INTERNET` dan `usesCleartextTraffic=true` untuk local HTTP dev server |
+
+### Status Platform
+
+| Platform | Hasil | Catatan |
+|---|---|---|
+| Web/Wasm | PASS | Full approve-return workflow selesai lewat klik UI |
+| Web/JS fallback | BUILD ONLY | Build final dijalankan, manual interactive utama memakai Wasm |
+| Android emulator | PASS/PARTIAL | Login/read/navigation/logout/local demo PASS; create borrowing Android PARTIAL |
+| iOS | NOT RUN | Membutuhkan macOS/Xcode |

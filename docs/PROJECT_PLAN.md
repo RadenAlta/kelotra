@@ -458,3 +458,38 @@ Batasan yang masih terbuka:
 - Android emulator/device belum diuji manual, walaupun build APK diverifikasi;
 - iOS tetap perlu diverifikasi di macOS;
 - port fallback Web baru perlu diselaraskan dengan `CORS_ALLOWED_ORIGINS` untuk Server API.
+
+## 13. Phase 2D-3 - Final Interactive Workflow dan Android Smoke
+
+Fokus Phase 2D-3 adalah menutup gap manual regression dari Phase 2D-2 tanpa menambah fitur besar.
+
+Status yang sudah dicapai:
+
+- Web/Wasm menjalankan full approve-return workflow lewat klik UI.
+- Local Demo tetap terpisah dari Server API.
+- Server API Admin dapat membuat kategori/aset uji, approve peminjaman, verify return GOOD, dan melihat dashboard/laporan refresh.
+- Server API Member dapat membuat peminjaman, melihat duplicate borrowing feedback, mengajukan pengembalian dengan date picker `dd-MM-yyyy`, melihat Peminjaman Saya, dan menandai notifikasi dibaca.
+- Backend down + retry diuji manual: error Indonesia tampil, session tidak hilang, dan retry memuat data setelah backend hidup lagi.
+- Session invalid diuji manual: popup "Sesi Berakhir" tampil dan user kembali ke Login API.
+- Android emulator `Medium_Phone` berhasil menjalankan APK, login Server API Member, membaca data, membuka Peminjaman Saya, logout, dan membuka Local Demo.
+- Android manifest sekarang eksplisit mengizinkan internet dan cleartext traffic untuk local HTTP dev backend.
+
+Bug kecil yang diperbaiki:
+
+- Admin Pengembalian Web tidak merender borrowing `RETURN_REQUESTED` tertentu karena filter list terlalu ketat.
+- Android emulator tidak dapat login ke HTTP local dev backend sebelum manifest mengizinkan network/cleartext secara eksplisit.
+
+Batasan yang masih terbuka:
+
+- Create borrowing Android masih PARTIAL karena input otomatis emulator ke form belum stabil; jangan klaim PASS sampai berhasil dikirim lewat tap manual/emulator yang bersih.
+- Return condition `DAMAGED` dan `LOST` belum diklik manual di Web Phase 2D-3, walaupun dicakup test/API sebelumnya.
+- Web/JS fallback diverifikasi lewat build final, bukan full interactive regression.
+- iOS belum diverifikasi karena environment Windows.
+- Data regression lokal masih tertinggal di PostgreSQL untuk histori dan pengujian berikutnya.
+
+Prioritas berikutnya:
+
+- Bersihkan atau tandai data regression lokal lewat workflow Admin yang aman.
+- Tambahkan test UI/instrumented kecil untuk Android Server API login dan form borrowing bila tooling sudah siap.
+- Verifikasi iOS di macOS/Xcode.
+- Setelah stabil, rancang offline/cache server mode secara terpisah tanpa mencampur Local Demo.

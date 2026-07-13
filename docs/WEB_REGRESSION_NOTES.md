@@ -115,3 +115,53 @@ http://10.0.2.2:8091
 ```
 
 Manual Android hanya boleh ditandai PASS setelah APK benar-benar dijalankan pada emulator/device.
+
+## Phase 2D-3 Final Interactive Regression
+
+Tanggal eksekusi: 11-13 Juli 2026.
+
+Mode yang dipakai:
+
+- Browser manual: Codex in-app browser.
+- Web utama: Web/Wasm development di `http://localhost:8080`.
+- Backend: Ktor pada `http://127.0.0.1:8091`.
+- CORS: `localhost` dan `127.0.0.1` untuk port `8080`, `8081`, dan `8082`.
+- Android: AVD `Medium_Phone` (`emulator-5554`).
+
+Hasil Web/Wasm yang diklaim PASS:
+
+- Local Demo: mode chooser, Admin lokal, reset demo, logout, dan kembali ke pilihan mode.
+- Server API Admin bootstrap: login, tambah kategori uji, tambah aset uji stok 5.
+- Server API Member: login, Jelajahi Aset, create borrowing quantity 2, tanggal `dd-MM-yyyy`, duplicate borrowing popup.
+- Server API Admin approve: pengajuan pending ditemukan, approve sukses, stok turun 5 ke 3.
+- Server API Member return request: Peminjaman Saya, date picker return, submit return request.
+- Server API Admin verify GOOD: pengembalian tampil, verifikasi sukses, stok naik 3 ke 5.
+- Dashboard/laporan refresh setelah approve dan verify return.
+- Notifikasi Member dapat ditandai dibaca.
+- Backend mati dengan session aktif menampilkan "Server tidak dapat dijangkau" dan tombol "Coba lagi".
+- Setelah backend hidup lagi, tombol "Coba lagi" memuat data kembali.
+- Session invalid menampilkan popup "Sesi Berakhir".
+
+Hasil PARTIAL/NOT RUN:
+
+- Return condition `DAMAGED` dan `LOST`: PARTIAL, dicakup test/API sebelumnya tetapi tidak diklik manual di Web Phase 2D-3.
+- Cleanup data uji: PARTIAL, data regression `Kategori UI 2D3-1330` dan `Aset UI 2D3-1330` dibiarkan karena sudah terkait riwayat borrowing.
+- Web/JS fallback: BUILD ONLY pada final verification, manual interactive utama memakai Wasm.
+- iOS: NOT RUN karena environment Windows.
+
+Bug Web yang ditemukan:
+
+- Admin Pengembalian tidak menampilkan borrowing `RETURN_REQUESTED` bila response list tidak membawa objek `returnRequest`.
+- Fix: render list memakai `canAdminVerifyReturn()` dan helper tidak lagi mewajibkan `returnRequest != null`.
+
+Catatan Android:
+
+- APK berhasil dijalankan pada AVD `Medium_Phone`.
+- Server API login/read/navigation/logout berhasil setelah manifest Android mengizinkan local HTTP dev server.
+- Create borrowing Android masih PARTIAL karena input otomatis emulator menggeser field form; tidak ada submit data buruk.
+
+Warning yang masih diterima:
+
+- Warning iOS disabled di Windows.
+- Warning Webpack `Critical dependency: the request of a dependency is an expression`.
+- Warning Gradle/npm aggregated bila muncul pada build Web.

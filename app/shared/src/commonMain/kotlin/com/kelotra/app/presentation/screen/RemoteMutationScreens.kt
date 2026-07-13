@@ -576,7 +576,7 @@ fun RemoteAdminReturnMutationScreen(
         contentPadding = contentPadding,
     ) { page ->
         page.items
-            .filter { it.returnRequest != null }
+            .filter { it.canAdminVerifyReturn() }
             .forEach { borrowing ->
                 item {
                     RemoteBorrowingActionCard(
@@ -1579,8 +1579,8 @@ private fun BorrowingResponseDto.canAdminApprove(): Boolean =
     requestStatus == "PENDING"
 
 private fun BorrowingResponseDto.canAdminVerifyReturn(): Boolean =
-    returnRequest != null &&
-        (borrowingStatus == "RETURN_REQUESTED" || returnRequest.status == "PENDING")
+    borrowingStatus == "RETURN_REQUESTED" ||
+        returnRequest?.status == "PENDING"
 
 private fun BorrowingResponseDto.canMemberRequestReturn(): Boolean =
     requestStatus == "APPROVED" &&
