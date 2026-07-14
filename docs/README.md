@@ -11,8 +11,10 @@ Index ini membantu menemukan dokumen utama project Kelotra.
 - [GITHUB_REPOSITORY_COPY.md](GITHUB_REPOSITORY_COPY.md): deskripsi repository, About, topic, dan highlight README.
 - [LINKEDIN_POST.md](LINKEDIN_POST.md): dua versi post LinkedIn untuk publikasi portfolio.
 - [VIDEO_DEMO_OUTLINE.md](VIDEO_DEMO_OUTLINE.md): outline video 3-5 menit dan 5-7 menit.
+- [VIDEO_RECORDING_CHECKLIST.md](VIDEO_RECORDING_CHECKLIST.md): checklist sebelum merekam video demo.
 - [PORTFOLIO_SUMMARY.md](PORTFOLIO_SUMMARY.md): ringkasan portfolio untuk CV, GitHub, dan interview.
 - [PORTFOLIO_CHECKLIST.md](PORTFOLIO_CHECKLIST.md): checklist final sebelum publikasi.
+- [PUBLISH_READY_COPY.md](PUBLISH_READY_COPY.md): copy final untuk GitHub, LinkedIn, caption screenshot, dan catatan publikasi.
 - [DEV_DATA_CLEANUP.md](DEV_DATA_CLEANUP.md): panduan membersihkan data regression development secara aman.
 - [PROJECT_PLAN.md](PROJECT_PLAN.md): arsitektur, roadmap, dan catatan fase pengembangan.
 

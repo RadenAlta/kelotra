@@ -1,6 +1,6 @@
 # Project Status Kelotra
 
-Tanggal status: 13 Juli 2026.
+Tanggal status: 14 Juli 2026.
 
 ## Status Umum
 
@@ -10,6 +10,25 @@ Kelotra sudah berada pada status full-stack MVP lokal. Aplikasi memiliki dua mod
 - Server API: memakai Ktor Server, PostgreSQL, Flyway, JWT, dan remote client.
 
 Project siap dipresentasikan sebagai portfolio dengan catatan batasan teknis yang jujur.
+
+## Screenshot Portfolio
+
+Screenshot prioritas Web sudah tersedia di `docs/screenshots/` per 14 Juli 2026:
+
+- Mode chooser.
+- Login Server API.
+- Admin dashboard.
+- Admin kategori.
+- Admin data aset.
+- Form aset Admin.
+- Member beranda.
+- Member jelajahi aset.
+- Form peminjaman dengan date picker.
+- Duplicate borrowing popup.
+- Peminjaman Saya.
+- Server API tidak dapat dijangkau.
+
+Screenshot Android belum tersedia karena tidak ada emulator/device aktif saat pengecekan `adb`. Video demo juga belum direkam.
 
 ## Verified
 

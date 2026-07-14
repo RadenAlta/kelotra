@@ -238,31 +238,37 @@ Dokumen portfolio:
 - [GitHub Repository Copy](docs/GITHUB_REPOSITORY_COPY.md)
 - [LinkedIn Post](docs/LINKEDIN_POST.md)
 - [Video Demo Outline](docs/VIDEO_DEMO_OUTLINE.md)
+- [Video Recording Checklist](docs/VIDEO_RECORDING_CHECKLIST.md)
 - [Portfolio Summary](docs/PORTFOLIO_SUMMARY.md)
 - [Portfolio Checklist](docs/PORTFOLIO_CHECKLIST.md)
+- [Publish Ready Copy](docs/PUBLISH_READY_COPY.md)
 
 ## Screenshots
 
-Screenshot portfolio ditempatkan di `docs/screenshots/`. Saat ini belum ada screenshot yang di-commit, jadi README tidak menampilkan image link agar tidak broken di GitHub.
+Screenshot portfolio ditempatkan di `docs/screenshots/`. README menampilkan beberapa screenshot utama yang sudah tersedia; daftar lengkap dan status pending ada di [docs/screenshots/README.md](docs/screenshots/README.md).
 
-Checklist screenshot yang perlu diambil:
+### Mode Chooser
 
-- `01-mode-chooser.png`
-- `02-local-role-selector.png`
-- `03-local-admin-dashboard.png`
-- `04-local-reset-demo.png`
-- `05-server-login.png`
-- `06-admin-dashboard.png`
-- `08-admin-assets.png`
-- `10-admin-borrowing-pending.png`
-- `11-admin-return-verification.png`
-- `13-member-home.png`
-- `14-member-browse-assets.png`
-- `15-member-borrowing-form-date-picker.png`
-- `17-member-my-borrowings.png`
-- `19-member-notifications.png`
-- `20-error-server-unreachable.png`
-- `22-android-member-login.png`
-- `23-android-member-home.png`
+![Mode Chooser](docs/screenshots/01-mode-chooser.png)
 
-Status file screenshot ada di [docs/screenshots/README.md](docs/screenshots/README.md), dan panduan lengkap ada di [docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md).
+### Admin Dashboard
+
+![Admin Dashboard](docs/screenshots/06-admin-dashboard.png)
+
+### Data Aset Admin
+
+![Data Aset Admin](docs/screenshots/08-admin-assets.png)
+
+### Form Peminjaman dan Date Picker
+
+![Form Peminjaman dan Date Picker](docs/screenshots/15-member-borrowing-form-date-picker.png)
+
+### Duplicate Borrowing
+
+![Duplicate Borrowing](docs/screenshots/16-member-duplicate-borrowing-popup.png)
+
+### Server Tidak Dapat Dijangkau
+
+![Server Tidak Dapat Dijangkau](docs/screenshots/20-error-server-unreachable.png)
+
+Panduan lengkap pengambilan screenshot ada di [docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md).
