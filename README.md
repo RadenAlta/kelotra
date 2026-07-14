@@ -2,6 +2,8 @@
 
 Kelotra adalah aplikasi manajemen aset dan inventaris untuk organisasi, kampus, sekolah, atau kepanitiaan. Project ini dibuat sebagai portfolio Kotlin Multiplatform dengan shared UI Compose Multiplatform, mode demo lokal, dan mode full-stack Server API.
 
+Status saat ini: Kelotra adalah full-stack MVP lokal untuk portfolio. Project belum production-ready, belum production deployment, iOS belum manual verified, dan Android submit borrowing masih dicatat partial.
+
 ## Tech Stack
 
 - Kotlin Multiplatform
