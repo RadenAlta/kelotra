@@ -257,13 +257,37 @@ Screenshot portfolio ditempatkan di `docs/screenshots/`. README menampilkan bebe
 
 ![Admin Dashboard](docs/screenshots/06-admin-dashboard.png)
 
+### Local Demo Admin
+
+![Local Demo Admin](docs/screenshots/03-local-admin-dashboard.png)
+
 ### Data Aset Admin
 
 ![Data Aset Admin](docs/screenshots/08-admin-assets.png)
 
+### Pengajuan Peminjaman Admin
+
+![Pengajuan Peminjaman Admin](docs/screenshots/10-admin-borrowing-pending.png)
+
+### Verifikasi Pengembalian Admin
+
+![Verifikasi Pengembalian Admin](docs/screenshots/11-admin-return-verification.png)
+
+### Laporan Inventory
+
+![Laporan Inventory](docs/screenshots/12-admin-inventory-report.png)
+
 ### Form Peminjaman dan Date Picker
 
 ![Form Peminjaman dan Date Picker](docs/screenshots/15-member-borrowing-form-date-picker.png)
+
+### Form Pengembalian dan Date Picker
+
+![Form Pengembalian dan Date Picker](docs/screenshots/18-member-return-request-date-picker.png)
+
+### Notifikasi Member
+
+![Notifikasi Member](docs/screenshots/19-member-notifications.png)
 
 ### Duplicate Borrowing
 
@@ -272,6 +296,10 @@ Screenshot portfolio ditempatkan di `docs/screenshots/`. README menampilkan bebe
 ### Server Tidak Dapat Dijangkau
 
 ![Server Tidak Dapat Dijangkau](docs/screenshots/20-error-server-unreachable.png)
+
+### Sesi Berakhir
+
+![Sesi Berakhir](docs/screenshots/21-error-session-ended.png)
 
 Panduan lengkap pengambilan screenshot ada di [docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md).
 

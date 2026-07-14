@@ -16,17 +16,26 @@ Project siap dipresentasikan sebagai portfolio dengan catatan batasan teknis yan
 Screenshot prioritas Web sudah tersedia di `docs/screenshots/` per 14 Juli 2026:
 
 - Mode chooser.
+- Local Demo role selector.
+- Local Demo Admin dashboard.
+- Local Demo reset dialog.
 - Login Server API.
 - Admin dashboard.
 - Admin kategori.
 - Admin data aset.
 - Form aset Admin.
+- Pengajuan peminjaman pending Admin.
+- Verifikasi pengembalian Admin.
+- Laporan inventory Admin.
 - Member beranda.
 - Member jelajahi aset.
 - Form peminjaman dengan date picker.
 - Duplicate borrowing popup.
 - Peminjaman Saya.
+- Form pengembalian Member dengan date picker.
+- Notifikasi Member.
 - Server API tidak dapat dijangkau.
+- Session ended popup.
 
 Screenshot Android belum tersedia karena tidak ada emulator/device aktif saat pengecekan `adb`.
 
@@ -53,6 +62,7 @@ Copy final publikasi tersedia untuk:
 | Notification read | PASS | Notifikasi Member dapat ditandai dibaca |
 | Backend mati + Retry | PASS | Error Indonesia tampil dan retry memuat data lagi |
 | Session invalid | PASS | Popup "Sesi Berakhir" tampil |
+| Screenshot gallery Web Phase 2D-9 | PASS | Local Demo, Admin workflow, Member workflow, error/session states tersedia |
 | Android emulator smoke login/read | PASS | Login Member, Beranda, Jelajahi Aset, Peminjaman Saya, logout, Local Demo Admin |
 | Backend API smoke | PASS | Health, auth, assets, categories, borrowings, reports, notifications diuji pada fase sebelumnya |
 | Build/test final Phase 2D-3 | PASS | Shared JVM test, Android, Web/Wasm, Web/JS, Server build, diff check |

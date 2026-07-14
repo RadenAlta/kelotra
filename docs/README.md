@@ -7,7 +7,7 @@ Index ini membantu menemukan dokumen utama project Kelotra.
 - [PROJECT_STATUS.md](PROJECT_STATUS.md): status verifikasi, partial/not run, warning, dan batasan project.
 - [DEMO_SCRIPT.md](DEMO_SCRIPT.md): naskah demo 5-7 menit untuk presentasi portfolio/kampus.
 - [SCREENSHOT_GUIDE.md](SCREENSHOT_GUIDE.md): daftar screenshot yang disarankan untuk portfolio.
-- [screenshots/README.md](screenshots/README.md): status asset screenshot yang sudah atau belum tersedia.
+- [screenshots/README.md](screenshots/README.md): galeri dan status asset screenshot portfolio Web/Android.
 - [GITHUB_REPOSITORY_COPY.md](GITHUB_REPOSITORY_COPY.md): deskripsi repository, About, topic, dan highlight README.
 - [LINKEDIN_POST.md](LINKEDIN_POST.md): dua versi post LinkedIn untuk publikasi portfolio.
 - [LINKEDIN_FINAL_POST.md](LINKEDIN_FINAL_POST.md): post final LinkedIn siap copy-paste beserta rekomendasi screenshot.

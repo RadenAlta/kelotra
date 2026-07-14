@@ -26,7 +26,7 @@ Gunakan checklist ini sebelum mempublikasikan Kelotra di GitHub, LinkedIn, atau 
 - [x] Screenshot sudah dicek agar tidak memuat token, `.env`, password yang sedang diketik, atau secret.
 - [x] Screenshot Web diberi nama sesuai panduan.
 - [ ] Screenshot Android sudah diambil.
-- [ ] Screenshot tambahan Local Demo, laporan, return request, notifikasi, dan session ended sudah diambil.
+- [x] Screenshot tambahan Local Demo, laporan, return request, notifikasi, dan session ended sudah diambil.
 
 ## Verifikasi Terakhir
 
@@ -35,6 +35,7 @@ Gunakan checklist ini sebelum mempublikasikan Kelotra di GitHub, LinkedIn, atau 
 - [x] `git diff --check` Phase 2D-6 PASS.
 - [x] `git diff --check` Phase 2D-7 PASS.
 - [x] Tidak ada perubahan kode pada Phase 2D-5, Phase 2D-6, dan Phase 2D-7.
+- [x] Tidak ada perubahan kode aplikasi/backend pada Phase 2D-9; hanya dokumen dan screenshot portfolio.
 - [x] `.env` tidak ter-commit.
 - [x] Token, secret, dan password sensitif tidak muncul di docs publik selain kredensial local development/demo yang memang didokumentasikan.
 - [ ] Video demo sudah direkam.
