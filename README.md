@@ -237,8 +237,10 @@ Dokumen portfolio:
 - [Dev Data Cleanup](docs/DEV_DATA_CLEANUP.md)
 - [GitHub Repository Copy](docs/GITHUB_REPOSITORY_COPY.md)
 - [LinkedIn Post](docs/LINKEDIN_POST.md)
+- [LinkedIn Final Post](docs/LINKEDIN_FINAL_POST.md)
 - [Video Demo Outline](docs/VIDEO_DEMO_OUTLINE.md)
 - [Video Recording Checklist](docs/VIDEO_RECORDING_CHECKLIST.md)
+- [Video Demo Status](docs/videos/README.md)
 - [Portfolio Summary](docs/PORTFOLIO_SUMMARY.md)
 - [Portfolio Checklist](docs/PORTFOLIO_CHECKLIST.md)
 - [Publish Ready Copy](docs/PUBLISH_READY_COPY.md)
@@ -272,3 +274,7 @@ Screenshot portfolio ditempatkan di `docs/screenshots/`. README menampilkan bebe
 ![Server Tidak Dapat Dijangkau](docs/screenshots/20-error-server-unreachable.png)
 
 Panduan lengkap pengambilan screenshot ada di [docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md).
+
+## Video Demo
+
+Video demo 3-5 menit direncanakan dengan nama `kelotra-demo-3min.mp4`, tetapi belum direkam dan belum tersedia di repository. Status video dan rencana upload eksternal dicatat di [docs/videos/README.md](docs/videos/README.md).

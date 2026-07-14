@@ -28,7 +28,16 @@ Screenshot prioritas Web sudah tersedia di `docs/screenshots/` per 14 Juli 2026:
 - Peminjaman Saya.
 - Server API tidak dapat dijangkau.
 
-Screenshot Android belum tersedia karena tidak ada emulator/device aktif saat pengecekan `adb`. Video demo juga belum direkam.
+Screenshot Android belum tersedia karena tidak ada emulator/device aktif saat pengecekan `adb`.
+
+## Video Demo dan Publikasi
+
+Video demo belum direkam dan belum tersedia. File yang direncanakan adalah `docs/videos/kelotra-demo-3min.mp4` dengan durasi target 3-5 menit. Status video dicatat di `docs/videos/README.md`.
+
+Copy final publikasi tersedia untuk:
+
+- GitHub repository description, About, topics, dan caption screenshot di `docs/PUBLISH_READY_COPY.md`.
+- LinkedIn final post siap copy-paste di `docs/LINKEDIN_FINAL_POST.md`.
 
 ## Verified
 

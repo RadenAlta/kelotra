@@ -11,7 +11,10 @@ Gunakan checklist ini sebelum mempublikasikan Kelotra di GitHub, LinkedIn, atau 
 - [x] Demo script tersedia.
 - [x] GitHub repository copy tersedia.
 - [x] LinkedIn post tersedia.
+- [x] LinkedIn final post tersedia.
 - [x] Video outline tersedia.
+- [x] Video recording checklist tersedia.
+- [x] Folder status video tersedia.
 - [x] Portfolio summary tersedia.
 - [x] Batasan project tertulis jujur.
 
@@ -30,10 +33,12 @@ Gunakan checklist ini sebelum mempublikasikan Kelotra di GitHub, LinkedIn, atau 
 - [x] Build/test terakhir pada Phase 2D-4 PASS.
 - [x] `git diff --check` Phase 2D-5 PASS.
 - [x] `git diff --check` Phase 2D-6 PASS.
-- [x] Tidak ada perubahan kode pada Phase 2D-5 dan Phase 2D-6.
+- [x] `git diff --check` Phase 2D-7 PASS.
+- [x] Tidak ada perubahan kode pada Phase 2D-5, Phase 2D-6, dan Phase 2D-7.
 - [x] `.env` tidak ter-commit.
 - [x] Token, secret, dan password sensitif tidak muncul di docs publik selain kredensial local development/demo yang memang didokumentasikan.
 - [ ] Video demo sudah direkam.
+- [ ] Video demo sudah diupload ke link eksternal.
 
 ## Klaim Publik
 
